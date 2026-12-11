@@ -1,0 +1,18 @@
+$ kubectl get application agents -n argocd
+NAME     SYNC STATUS   HEALTH STATUS
+agents   Synced        Healthy
+
+$ kubectl get modelconfig,agent -n kagent
+NAME                                              PROVIDER   MODEL
+modelconfig.api.kagent.dev/default-model-config   OpenAI     openai/gpt-5.4-mini
+modelconfig.api.kagent.dev/gateway-openai         OpenAI     openai/gpt-5.4-mini
+
+NAME                         READY   AGE
+agent.api.kagent.dev/hello   True    108s
+
+$ kubectl get agent hello -n kagent -o jsonpath=<conditions>
+Accepted=True Accepted: Agent explicitly selects its template and harness
+EgressPoliciesApplied=True Applied: All requested egress grants are admitted
+ResolvedRefs=True Resolved: All runtime references resolved
+Compatible=True Compatible: Resolved configuration is compatible with the Harness
+Ready=True Ready: ActorTemplate golden snapshot is ready

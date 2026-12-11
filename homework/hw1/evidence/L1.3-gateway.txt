@@ -1,0 +1,35 @@
+$ kubectl get agentgatewaybackend,agentgatewayparameters,gateway,httproute -A
+NAMESPACE             NAME                                       ACCEPTED   AGE
+agentgateway-system   agentgatewaybackend.agentgateway.dev/llm   True       52m
+
+NAMESPACE             NAME                                                         AGE
+agentgateway-system   agentgatewayparameters.agentgateway.dev/agentgateway-proxy   52m
+
+NAMESPACE             NAME                                                   CLASS          ADDRESS   PROGRAMMED   AGE
+agentgateway-system   gateway.gateway.networking.k8s.io/agentgateway-proxy   agentgateway             True         52m
+agentgateway-system   gateway.gateway.networking.k8s.io/platform-ingress     agentgateway             True         52m
+
+NAMESPACE             NAME                                                               HOSTNAMES                    AGE
+agentgateway-system   httproute.gateway.networking.k8s.io/agentgateway-ui-oauth2-proxy   ["agentgateway.localhost"]   52m
+agentgateway-system   httproute.gateway.networking.k8s.io/model                                                       52m
+argocd                httproute.gateway.networking.k8s.io/argocd-server                  ["argocd.localhost"]         52m
+gitea                 httproute.gateway.networking.k8s.io/gitea                          ["gitea.localhost"]          52m
+kagent                httproute.gateway.networking.k8s.io/kagent-oauth2-proxy            ["kagent.localhost"]         52m
+keycloak              httproute.gateway.networking.k8s.io/keycloak-service               ["keycloak.localhost"]       52m
+langfuse              httproute.gateway.networking.k8s.io/langfuse-web                   ["langfuse.localhost"]       52m
+
+$ kubectl get agentgatewaybackend llm -n agentgateway-system -o jsonpath={.metadata.annotations.platform/provider}
+openrouter
+
+$ kubectl get modelconfig -A
+NAMESPACE   NAME                   PROVIDER   MODEL
+kagent      default-model-config   OpenAI     openai/gpt-5.4-mini
+
+$ kubectl get svc -n agentgateway-system
+NAME                           TYPE           CLUSTER-IP      EXTERNAL-IP   PORT(S)                      AGE
+agentgateway                   ClusterIP      10.96.96.191    <none>        9978/TCP,9093/TCP,9092/TCP   54m
+agentgateway-admin             ClusterIP      10.96.111.165   <none>        15000/TCP                    52m
+agentgateway-proxy             LoadBalancer   10.96.128.226   <pending>     80:30293/TCP                 52m
+agentgateway-ui-oauth2-proxy   ClusterIP      10.96.47.230    <none>        4180/TCP                     52m
+platform-ingress               LoadBalancer   10.96.254.242   <pending>     8080:30822/TCP               52m
+platform-ingress-nodeport      NodePort       10.96.30.50     <none>        8080:30080/TCP               52m

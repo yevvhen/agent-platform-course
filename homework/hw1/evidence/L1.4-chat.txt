@@ -1,0 +1,9 @@
+# chat.sh steps, run through bootstrap/kagent-cli.sh (port-forward to kagent-controller)
+$ kagent agent session create --agent hello -n kagent --output-format json
+SESSION_ID=01a26671-0887-7c78-ae01-1072f31844d0
+
+$ kagent agent invoke --session $SID --task "Hi! What are you?" --stream
+Hi! I’m a Day 1 hello agent—an AI assistant here to help with questions, tasks, and basic guidance.
+
+$ kagent agent invoke --session $SID --task "Remember the word 'pelican'." --stream
+I’m an AI assistant called “hello,” here to help with questions and tasks. I’ll remember “pelican.”

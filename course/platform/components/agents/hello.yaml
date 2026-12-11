@@ -1,0 +1,32 @@
+# Day 1 hello agent: ModelConfig -> agentgateway (in-cluster) + Agent on the default Harness kagent-default.
+# Shapes: GA facts note (observed in kagent v1.0.1 docs/architecture/configuration-and-compilation.md,
+# go/api/v1alpha3/modelconfig_types.go). The Harness is NOT written here: kagent install created kagent-default.
+# egress allowlist from the baseUrl host; IP addresses are unsupported, use the DNS name.
+# No apiKeySecret on purpose: the gateway holds the provider key.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: gateway-openai
+  namespace: kagent
+spec:
+  provider: OpenAI
+  model: openai/gpt-5.4-mini        # the OpenRouter model chosen at bootstrap (LLM_MODEL)
+  openAI:
+    baseUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
+    apiFormat: chatCompletions      # default; matches the /v1/chat/completions route
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: hello
+  namespace: kagent
+spec:
+  template:
+    inline:
+      description: Day 1 hello agent
+      modelConfig:
+        name: gateway-openai
+      systemPrompt: |
+        You are the Day 1 hello agent. Answer in two sentences or fewer.
+  harnessRef:
+    name: kagent-default

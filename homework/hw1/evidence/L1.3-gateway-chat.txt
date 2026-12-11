@@ -1,0 +1,10 @@
+# test chat from a pod inside the cluster, through the gateway (no key in the request: the gateway adds it)
+$ curl -s http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1/chat/completions -d {"model":"openai/gpt-5.4-mini","messages":[{"role":"user","content":"Reply with exactly: gateway ok"}]}
+{
+  "model": "openai/gpt-5.4-mini",
+  "provider": "OpenAI",
+  "answer": "gateway ok",
+  "usage": 18,
+  "cost": 0.000036
+}
+HTTP 200

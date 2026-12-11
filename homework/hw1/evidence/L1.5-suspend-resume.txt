@@ -1,0 +1,72 @@
+# L1.5 session 01a26671-0887-7c78-ae01-1072f31844d0 (from L1.4). Timed with timed-invoke.sh: kagent agent invoke --stream, ms since the send.
+
+## Before turn 1: Actor state (kubectl ate get actor -a kagent)
+before: ACTOR_STATE_SUSPENDED worker=<none>   (suspended since the L1.4 turns, ~6 min idle)
+
+## Turn 1 (step 2)
+sent at 18:57:02.861: What word did I ask you to remember?
+first token: 1577 ms
+[+1577 ms] You asked me to remember **pelican**.
+total: 1578 ms
+
+## Turn 2 (step 4, ~41 s after the Actor suspended again)
+sent at 18:57:45.529: Repeat it, and say what time it is for you.
+first token: 1055 ms
+[+1055 ms] pelican. I don’t have access to a real-time clock in this chat, so I can’t tell my exact current time.
+total: 1057 ms
+
+## Coarse observer, 2 s poll (observe.sh + Actor line + worker actor count) around turn 1
+18:56:56 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=6m42s worker_actors=0/1000
+18:56:58 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=6m45s worker_actors=0/1000
+18:57:00 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=6m47s worker_actors=0/1000
+18:57:02 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=6m49s worker_actors=1/1000
+18:57:04 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=6m51s worker_actors=0/1000
+18:57:07 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=6m53s worker_actors=0/1000
+18:57:09 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=6m55s worker_actors=0/1000
+18:57:11 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=6m58s worker_actors=0/1000
+18:57:13 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=7m worker_actors=0/1000
+18:57:15 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=7m2s worker_actors=0/1000
+18:57:18 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=7m4s worker_actors=0/1000
+18:57:20 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=7m6s worker_actors=0/1000
+18:57:22 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=7m8s worker_actors=0/1000
+18:57:24 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=7m11s worker_actors=0/1000
+18:57:26 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=7m13s worker_actors=0/1000
+18:57:28 session={"state":"RUNTIME_STATE_READY","operation":"RUNTIME_OPERATION_NONE"} actor=ACTOR_STATE_SUSPENDED worker=<none> version=7m15s worker_actors=0/1000
+
+## Fast observer, 250 ms poll, prints on change (kubectl ate get actor -o json) around turn 2
+18:57:41.504 state=ACTOR_STATE_SUSPENDED generation=4 snapshot=4/SNAPSHOT_STORAGE_STATE_COMPLETED fidelity=SNAPSHOT_FIDELITY_VOLUMES
+18:57:45.891 state=ACTOR_STATE_RUNNING generation=4 snapshot=4/SNAPSHOT_STORAGE_STATE_COMPLETED fidelity=SNAPSHOT_FIDELITY_VOLUMES
+18:57:46.850 state=ACTOR_STATE_SUSPENDED generation=5 snapshot=5/SNAPSHOT_STORAGE_STATE_COMPLETED fidelity=SNAPSHOT_FIDELITY_VOLUMES
+
+## Model call duration per turn (agentgateway access log, src = atenet-egress)
+2026-12-11T18:50:15.578285Z trace.id=f6d86a0ca1a46d1316a6bfa8cce7987c gen_ai.usage.input_tokens=892 gen_ai.usage.output_tokens=30 duration=977ms
+2026-12-11T18:50:17.227858Z trace.id=508a39b5afb323459bb5ebdddfcbc29b gen_ai.usage.input_tokens=933 gen_ai.usage.output_tokens=28 duration=780ms
+2026-12-11T18:57:04.399578Z trace.id=be098aa18dbc342f7f0ed9a9e28c9bc6 gen_ai.usage.input_tokens=974 gen_ai.usage.output_tokens=14 duration=1164ms
+2026-12-11T18:57:46.507974Z trace.id=aa4481fc914d2936931826ee59d44ea2 gen_ai.usage.input_tokens=1004 gen_ai.usage.output_tokens=31 duration=723ms
+
+## Worker pool: the sandbox runs inside a long-lived gVisor worker pod; suspend moves the Actor off it, the pod stays
+$ kubectl ate get worker
+NAME                                   POOL             STATE                 ACTORS   CPU(MILLICORES)   MEMORY         POD                                      AGE
+e88a0c25-8351-4a57-922f-d93e10872d62   kagent-default   WORKER_STATE_ACTIVE   0/1000   0/10000           0/17843120Ki   kagent/kagent-default-7965d96fb5-dtdcg   64m
+
+$ kubectl get workerpool -n kagent
+NAME             DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+kagent-default   1         1          1       gvisor-default   True       64m
+
+## Actor after turn 2 (kubectl ate get actor -a kagent session-<id> -o json)
+{
+  "name": "session-01a26671-0887-7c78-ae01-1072f31844d0",
+  "version": "17",
+  "state": "ACTOR_STATE_SUSPENDED",
+  "lastAssignedGeneration": 5,
+  "snapshots": [
+    {
+      "generation": 5,
+      "fidelity": "SNAPSHOT_FIDELITY_VOLUMES",
+      "owner": "SNAPSHOT_OWNER_ACTOR",
+      "sandboxClass": "gvisor",
+      "uri": "s3://ate-snapshots/kagent/atespaces/kagent/actors/429df1d7-e70a-4494-8ece-9dfabd1b196c/snapshots/73f2cd6d-679a-46f9-9470-f805d740a848",
+      "storage": "SNAPSHOT_STORAGE_STATE_COMPLETED"
+    }
+  ]
+}

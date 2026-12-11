@@ -1,0 +1,255 @@
+# Langfuse (project "platform"): the same trace IDs as the gateway log, queried via GET /api/public/v2/observations
+
+$ curl -u <langfuse-init keys> 'http://langfuse.localhost:8080/api/public/v2/observations?traceId=f6d86a0ca1a46d1316a6bfa8cce7987c&fields=core,basic,model,usage,io'
+[
+  {
+    "id": "d8eb6567cc42feaf",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "GENERATION",
+    "name": "POST /v1/chat/completions/*",
+    "startTime": "2026-12-11T18:50:14.600Z",
+    "latency": 0.978,
+    "model": "openai/gpt-5.4-mini",
+    "usage": {
+      "reasoning_tokens": 0,
+      "input_audio_tokens": 0,
+      "output_audio_tokens": 0,
+      "input": 892,
+      "output": 30,
+      "input_cached_tokens": 0,
+      "input_cache_creation": 0,
+      "total": 922
+    },
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "1776e51b31475e8d",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "SPAN",
+    "name": "POST openrouter.ai:443",
+    "startTime": "2026-12-11T18:50:14.600Z",
+    "latency": 0.887,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "fc111ce6553b8b6e",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "SPAN",
+    "name": "HTTP POST",
+    "startTime": "2026-12-11T18:50:14.591Z",
+    "latency": 0.986,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "9fb41d9167bade99",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "GENERATION",
+    "name": "generate_content openai/gpt-5.4-mini",
+    "startTime": "2026-12-11T18:50:14.589Z",
+    "latency": 0.989,
+    "model": "openai/gpt-5.4-mini",
+    "usage": {
+      "input": 892,
+      "output": 30,
+      "input_cached_tokens": 0,
+      "output_reasoning_tokens": 0,
+      "total": 922
+    },
+    "input": "[{\"role\":\"system\",\"content\":\"You are the Day 1 hello agent. Answer in two sentences or fewer.\\n\\n\\nYou are an agent. Your internal name is \\\"hello\\\". The description about you is \\\"Day 1 hello agent\\\".\"},{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"content\":\"Hi! What are you?\"}]}]",
+    "output": "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"text\",\"content\":\"Hi! I’m a Day 1 hello agent—an AI assistant here to help with questions, tasks, and basic guidance.\"}],\"finish_reason\":\"stop\"}]"
+  },
+  {
+    "id": "6624dac308613a0c",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "AGENT",
+    "name": "invoke_agent hello",
+    "startTime": "2026-12-11T18:50:14.589Z",
+    "latency": 0.991,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "8deb48d6604cd9ac",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "SPAN",
+    "name": "a2a.request",
+    "startTime": "2026-12-11T18:50:14.530Z",
+    "latency": 1.119,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "41645f2210502b4f",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "SPAN",
+    "name": "lf.a2a.v1.A2AService/SendStreamingMessage",
+    "startTime": "2026-12-11T18:50:14.530Z",
+    "latency": 1.13,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "6f63cbe69e698563",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "SPAN",
+    "name": "lf.a2a.v1.A2AService/SendStreamingMessage",
+    "startTime": "2026-12-11T18:50:14.395Z",
+    "latency": 1.27,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "9da3860c7fa9f190",
+    "traceId": "f6d86a0ca1a46d1316a6bfa8cce7987c",
+    "type": "SPAN",
+    "name": "lf.a2a.v1.A2AService/SendStreamingMessage",
+    "startTime": "2026-12-11T18:50:14.082Z",
+    "latency": 1.588,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  }
+]
+
+$ curl -u <langfuse-init keys> 'http://langfuse.localhost:8080/api/public/v2/observations?traceId=508a39b5afb323459bb5ebdddfcbc29b&fields=core,basic,model,usage,io'
+[
+  {
+    "id": "c54a4ba6d15d87dc",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "GENERATION",
+    "name": "POST /v1/chat/completions/*",
+    "startTime": "2026-12-11T18:50:16.447Z",
+    "latency": 0.78,
+    "model": "openai/gpt-5.4-mini",
+    "usage": {
+      "reasoning_tokens": 0,
+      "input_audio_tokens": 0,
+      "output_audio_tokens": 0,
+      "input": 933,
+      "output": 28,
+      "input_cached_tokens": 0,
+      "input_cache_creation": 0,
+      "total": 961
+    },
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "2eee1ab313421099",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "SPAN",
+    "name": "POST openrouter.ai:443",
+    "startTime": "2026-12-11T18:50:16.447Z",
+    "latency": 0.78,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "7a432599f094cf00",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "SPAN",
+    "name": "HTTP POST",
+    "startTime": "2026-12-11T18:50:16.439Z",
+    "latency": 0.79,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "d7fb19b23ec9709c",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "AGENT",
+    "name": "invoke_agent hello",
+    "startTime": "2026-12-11T18:50:16.438Z",
+    "latency": 0.795,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "1f2c08ddacd117ce",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "GENERATION",
+    "name": "generate_content openai/gpt-5.4-mini",
+    "startTime": "2026-12-11T18:50:16.438Z",
+    "latency": 0.792,
+    "model": "openai/gpt-5.4-mini",
+    "usage": {
+      "input": 933,
+      "output": 28,
+      "input_cached_tokens": 0,
+      "output_reasoning_tokens": 0,
+      "total": 961
+    },
+    "input": "[{\"role\":\"system\",\"content\":\"You are the Day 1 hello agent. Answer in two sentences or fewer.\\n\\n\\nYou are an agent. Your internal name is \\\"hello\\\". The description about you is \\\"Day 1 hello agent\\\".\"},{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"content\":\"Hi! What are you?\"}]},{\"role\":\"assistant\",\"par",
+    "output": "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"text\",\"content\":\"I’m an AI assistant called “hello,” here to help with questions and tasks. I’ll remember “pelican.”\"}],\"finish_reason\":\"stop\"}]"
+  },
+  {
+    "id": "8762ecab9258e101",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "SPAN",
+    "name": "a2a.request",
+    "startTime": "2026-12-11T18:50:16.413Z",
+    "latency": 0.939,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "3c5a7dd27b18c6ef",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "SPAN",
+    "name": "lf.a2a.v1.A2AService/SendStreamingMessage",
+    "startTime": "2026-12-11T18:50:16.413Z",
+    "latency": 0.943,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "bf9214023c515d33",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "SPAN",
+    "name": "lf.a2a.v1.A2AService/SendStreamingMessage",
+    "startTime": "2026-12-11T18:50:16.218Z",
+    "latency": 1.141,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  },
+  {
+    "id": "65c2f44608b241f1",
+    "traceId": "508a39b5afb323459bb5ebdddfcbc29b",
+    "type": "SPAN",
+    "name": "lf.a2a.v1.A2AService/SendStreamingMessage",
+    "startTime": "2026-12-11T18:50:16.211Z",
+    "latency": 1.152,
+    "model": "",
+    "usage": {},
+    "input": "null",
+    "output": "null"
+  }
+]
