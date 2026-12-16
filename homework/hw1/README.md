@@ -12,7 +12,7 @@ Evidence was captured on 2026-12-11 from the local kind cluster `kind-platform` 
 | L1.1 kind cluster + Production install (ArgoCD) | ✅ Done | [evidence/L1.1-cluster.txt](evidence/L1.1-cluster.txt), [evidence/L1.1-argocd-applications.txt](evidence/L1.1-argocd-applications.txt), [evidence/L1.1-pods.txt](evidence/L1.1-pods.txt) |
 | L1.2 Simple install | ➖ Not needed | Fallback only. The Production install succeeded, so the "rebuild Production before Day 3" task does not apply. |
 | L1.3 agentgateway in front of the model | ✅ Done (installed by the Platform) | [evidence/L1.3-gateway.txt](evidence/L1.3-gateway.txt), [evidence/L1.3-gateway-chat.txt](evidence/L1.3-gateway-chat.txt) |
-| L1.4 Hello `Agent` through the gateway | ✅ Done | [hello.yaml in the Platform repo](../../course/platform/components/agents/hello.yaml), [evidence/L1.4-agent.txt](evidence/L1.4-agent.txt), [evidence/L1.4-chat.txt](evidence/L1.4-chat.txt), [evidence/L1.4-gateway-log.txt](evidence/L1.4-gateway-log.txt), [evidence/L1.4-langfuse-trace.txt](evidence/L1.4-langfuse-trace.txt) |
+| L1.4 Hello `Agent` through the gateway | ✅ Done | [hello.yaml in the Platform repo](../../course/platform/components/agents/custom/hello.yaml), [evidence/L1.4-agent.txt](evidence/L1.4-agent.txt), [evidence/L1.4-chat.txt](evidence/L1.4-chat.txt), [evidence/L1.4-gateway-log.txt](evidence/L1.4-gateway-log.txt), [evidence/L1.4-langfuse-trace.txt](evidence/L1.4-langfuse-trace.txt) |
 | L1.5 Idle suspend/resume | ✅ Done | [evidence/L1.5-suspend-resume.txt](evidence/L1.5-suspend-resume.txt) |
 | L1.6 Same agent in ADK Go (optional) | ⏳ Optional | — |
 
@@ -35,8 +35,8 @@ Evidence was captured on 2026-12-11 from the local kind cluster `kind-platform` 
 - Test chat from a pod inside the cluster, through the gateway, with no key in the request: **HTTP 200**, answer `gateway ok`, served by OpenAI via OpenRouter, 18 tokens, $0.000036.
 
 ### L1.4: Hello `Agent` through the gateway
-- **Manifest in the Platform repo:** [course/platform/components/agents/hello.yaml](../../course/platform/components/agents/hello.yaml). It holds `ModelConfig` `gateway-openai` (base URL = the in-cluster gateway, no API key) and `Agent` `hello` on Harness `kagent-default`. The only change from the lab file is the model: `openai/gpt-5.4-mini` instead of `gpt-4.1-mini`.
-- **Delivered by ArgoCD, not `kubectl apply`:** a new Application `agents` ([apps/templates/wave8-agents.yaml](../../course/platform/apps/templates/wave8-agents.yaml), sync wave 8, after kagent and the gateway routes) points at `components/agents`. Pushed to Gitea with `bootstrap/push-to-gitea.sh`; `agents` is `Synced` / `Healthy`.
+- **Manifest in the Platform repo:** [course/platform/components/agents/custom/hello.yaml](../../course/platform/components/agents/custom/hello.yaml). It holds `ModelConfig` `gateway-openai` (base URL = the in-cluster gateway; no provider key, only the gateway virtual key from Secret `agentgateway-virtual-keys`, added 2026-12-16 when the Platform began to require one) and `Agent` `hello` on Harness `kagent-default`. The only change from the lab file is the model: `openai/gpt-5.4-mini` instead of `gpt-4.1-mini`.
+- **Delivered by ArgoCD, not `kubectl apply`:** the Application `agents` (now defined by the course in [apps/templates/wave6-kagent-gateway.yaml](../../course/platform/apps/templates/wave6-kagent-gateway.yaml); my original `wave8-agents.yaml` was removed on 2026-12-16 because it duplicated it; sync wave 8, after kagent and the gateway routes) points at `components/agents`. Pushed to Gitea with `bootstrap/push-to-gitea.sh`; `agents` is `Synced` / `Healthy`.
 - **Agent `Ready`:** `Accepted`, `ResolvedRefs`, `Compatible`, `EgressPoliciesApplied` and `Ready` are all `True` ("ActorTemplate golden snapshot is ready").
 - **CLI chat** (the `chat.sh` steps through `bootstrap/kagent-cli.sh`), session `01a26671-0887-7c78-ae01-1072f31844d0`:
   - "Hi! What are you?" → *"Hi! I'm a Day 1 hello agent—an AI assistant here to help with questions, tasks, and basic guidance."*
@@ -81,7 +81,7 @@ Same session as L1.4 (`01a26671-…`, which was told to remember "pelican"). Tur
 
 ## Deliverables
 
-- [x] Hello `Agent` manifest in the Platform repo, synced by ArgoCD: [course/platform/components/agents/hello.yaml](../../course/platform/components/agents/hello.yaml) (pushed to Gitea `platform/platform.git`)
+- [x] Hello `Agent` manifest in the Platform repo, synced by ArgoCD: [course/platform/components/agents/custom/hello.yaml](../../course/platform/components/agents/custom/hello.yaml) (pushed to Gitea `platform/platform.git`)
 - [x] Answer: what would you store in the DurableDir and what would you keep in memory? (below)
 
 ## What would I store in the DurableDir, and what would I keep in memory?
