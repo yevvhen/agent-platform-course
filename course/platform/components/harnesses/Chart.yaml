@@ -1,0 +1,5 @@
+apiVersion: v2
+name: harnesses
+description: Extra kagent Harnesses of the Platform, next to the three the kagent chart installs
+type: application
+version: 0.1.0

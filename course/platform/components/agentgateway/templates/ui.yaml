@@ -35,9 +35,10 @@ spec:
       gateway.networking.k8s.io/gateway-name: agentgateway-proxy
   policyTypes: [Ingress]
   ingress:
-    # Model traffic: any pod in the cluster.
+    # Model traffic (80) and MCP traffic ({{ .Values.mcp.port }}): any pod in the cluster. Both ask for a virtual key.
     - ports:
         - { protocol: TCP, port: 80 }
+        - { protocol: TCP, port: {{ .Values.mcp.port }} }
     # The admin UI: only oauth2-proxy.
     - from:
         - podSelector:

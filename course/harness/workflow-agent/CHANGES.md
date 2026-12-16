@@ -35,6 +35,8 @@ Dates are 2026-12-07. Source paths are in the source repository; target paths ar
 
 ## New files that are not derived
 
+`cmd/workflow-agent/validator.go`, `validator_test.go` and `reference.md` (2026-12-12): the `validate` and `mcp` modes. `main.go` gained the mode switch.
+
 `go.mod`, `go.sum`, `Dockerfile`, `build-push.sh`, `apply.sh`, `manifests/*.yaml`, `.gitignore`, `.dockerignore`,
 `README.md`, `README.uk.md`, `NOTICE`, this file. `build-push.sh`, `apply.sh` and the Dockerfile are modelled on
 `course/Day2/labs/L2.3-byo-harness-adk-go/` (MIT, same author).

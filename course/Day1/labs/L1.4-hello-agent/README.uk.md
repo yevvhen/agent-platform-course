@@ -2,47 +2,66 @@
 
 > Переклад з `README.md` (англійською). Версії, команди та код ідентичні.
 
-Pins: kagent `v1.0.1` / agentgateway `v1.8.1` / fork `v1.0.1`; kind `v0.33.0` + вузол `v1.37.0`. English: [README.md](README.md).
-
-> **Роль змінилась (незначно).** Ті самі об'єкти, нова доставка і новий останній крок: у Production install маніфест комітиться у ваш Platform repo, а ArgoCD його синхронізує, і ви завершуєте пошуком запиту як **trace у Langfuse**. `kubectl apply -f hello.yaml` лишається як fallback і як спосіб для кластера Simple install. `hello.yaml` досі посилається на Harness `kagent-default` і Service gateway з дизайну 2026-11-15; звірте обидва з тим, що створює Platform repo.
-
-> **Оновлення 2026-12-07.** У gateway Platform уже є один `AgentgatewayBackend` з ім'ям `llm` для провайдера моделі, обраного під час bootstrap (Ollama Cloud, OpenAI, Anthropic, Google AI Studio або OpenRouter; [README Platform](../../../platform/README.uk.md)), і Secret `llm-secret`. У цій лабі замінено: будь-який текст, що вважає OpenAI єдиним провайдером або називає інший backend чи Secret, і назву моделі в `hello.yaml` (беріть модель за замовчуванням вашого провайдера або `LLM_MODEL`). Agent, як і раніше, викликає лише gateway. Решту тексту не переписували.
+English: [README.md](README.md). Потрібно: [L1.1](../L1.1-kind-cluster/README.uk.md).
 
 ## Мета
-Створити `Agent`, що працює як актор Substrate у sandbox gVisor, чиї виклики моделі йдуть через agentgateway, і поспілкуватись з ним з CLI та UI.
 
-## Концепції
-- `ModelConfig` `gateway-openai`: `openAI.baseUrl` вказує на in-cluster Service gateway; без `apiKeySecret`.
-- `Agent` `hello`: `spec.template.inline` (модель + prompt) і `spec.harnessRef: kagent-default` (runtime + налаштування Substrate). Harness не вбудовується.
-- Конвеєр компіляції (observed): Agent → template + harness → revision → ActorTemplate → golden snapshot. `Ready` означає, що golden snapshot існує.
+Створити `Agent`, який працює як Actor Substrate у sandbox gVisor, поспілкуватися з ним і знайти розмову як trace у Langfuse.
+
+## З чим ви працюєте
+
+- `Agent` `hello`: `spec.template.inline` — це поведінка (модель, prompt). `spec.harnessRef: kagent-default` — це runtime, яким володіє Platform. Harness є окремим об'єктом, а не частиною Agent.
+- `ModelConfig` `default-model-config`: його встановила Platform. Він викликає agentgateway з virtual key ([L1.3](../L1.3-agentgateway/README.uk.md)).
+- Конвеєр компіляції: Agent → template + Harness → revision → ActorTemplate → golden snapshot. `Ready` означає, що golden snapshot існує, тож нова Session стартує з нього і не завантажує runtime з нуля.
 
 ## Кроки
-1. Прочитайте [hello.yaml](hello.yaml). Production install: додайте його у свій Platform repo, закомітьте, дайте ArgoCD синхронізувати. Fallback або Simple install: `kubectl apply -f hello.yaml`
-2. Чекайте: `kubectl get agent hello -n kagent -w` до `Ready`.
-3. Чат з CLI: `./chat.sh` (session create, потім два `agent invoke`). Запишіть надрукований `SESSION_ID`.
-4. Чат з UI: `kagent dashboard`, Agents → hello → новий чат.
 
-6. Відкрийте Langfuse на localhost і знайдіть trace вашого запиту. Вміст prompt і відповіді за замовчуванням захоплюється в Learner environments. Які spans випромінюють Actor і gateway на цьому pin і чи показується використання токенів.
+1. Прочитайте [hello.yaml](hello.yaml) і застосуйте його:
+   ```bash
+   kubectl --context kind-platform apply -f hello.yaml
+   kubectl --context kind-platform get agent hello -n kagent -w      # until READY is True
+   ```
+2. Спілкуйтеся з термінала:
+   ```bash
+   ./chat.sh
+   ```
+   Скрипт створює Session і надсилає два повідомлення. Збережіть `SESSION_ID`, який він друкує: він потрібен у L1.5.
+   По одному повідомленню, з `course/platform`: `task chat TASK="Hi"`, далі `task chat SESSION=<id> TASK="..."`.
+3. Спілкуйтеся з UI: `http://kagent.localhost:8080`, відкрийте Agent `hello`, почніть чат.
+4. Подивіться, що виконує вашу Session:
+   ```bash
+   kubectl ate get actors -a kagent --context kind-platform
+   ```
+   Actor `session-<SESSION_ID>` використовує template `kagent/hello-<revision>`.
+5. Відкрийте `http://langfuse.localhost:8080`, увійдіть кнопкою **Keycloak** і знайдіть session із вашим `SESSION_ID`. Один хід чату — це один trace зі spans від трьох сервісів: `kagent-controller`, `hello` (runtime агента) і `agentgateway-proxy` (виклик моделі).
 
 ## Очікуваний вивід
+
 ```
 agent.api.kagent.dev/hello created
-NAME    ...  READY
-hello   ...  True
-SESSION_ID=<uuid>
-I'm the Day 1 hello agent... (two sentences)
+agent.api.kagent.dev/hello condition met
+SESSION_ID=01a266dd-6c65-702d-b1e7-40d63f459ccc
+I'm the Day 1 "hello" agent — a minimal setup for testing that things work. How can I help you today?
+Noted — I'll remember the word "pelican." What would you like to do next?
+Keep SESSION_ID=01a266dd-6c65-702d-b1e7-40d63f459ccc for L1.5
 ```
 
-## Checkpoint
-Агент відповідає в CLI, рядок у логах gateway (або лічильник запитів) доводить, що виклик пройшов через gateway, **і** trace видно в Langfuse (кластер Simple install: Langfuse немає, trace пропустіть).
+Слова відповідей залежать від вашої моделі. Agent став `Ready` менш ніж за пів хвилини, коли образ worker уже був на вузлі; перший Agent на новому кластері потребує більше часу.
 
-## Fallback (gateway не працює)
-Змініть `ModelConfig`: приберіть `baseUrl`, додайте `apiKeySecret` із Secret, створеним з `OPENAI_API_KEY` (`kubectl create secret generic openai -n kagent --from-literal=OPENAI_API_KEY="$OPENAI_API_KEY"`; порівняйте з `default-model-config`). Або просто вкажіть `modelConfig.name: default-model-config` в Agent.
+## Checkpoint
+
+Agent відповідає в терміналі, а Langfuse показує trace цієї Session зі span від `agentgateway-proxy`: виклик моделі пройшов через gateway.
 
 ## Усунення проблем
-| Симптом | Рішення |
+
+| Симптом | Що робити |
 |---|---|
-| Agent ніколи не `Ready` | `kubectl describe agent hello -n kagent`: умови `Accepted`, `ResolvedRefs`, `Compatible`, `Ready`; чи існує `kagent-default`? |
-| Виклик моделі по таймауту | Substrate будує per-actor egress allowlist з хоста `baseUrl`; IP не підтримуються. |
-| 404 від gateway | `baseUrl` має закінчуватись на `/v1`; клієнт додає `/chat/completions` |
-| `session create` не друкує ID | Запустіть з `--output-format json` і прочитайте `.session.id` (inferred з proto) |
+| Agent ніколи не стає `Ready` | `kubectl --context kind-platform describe agent hello -n kagent` і прочитайте conditions `Accepted`, `ResolvedRefs`, `Compatible`, `Ready`. Чи існують Harness `kagent-default` і `default-model-config`? |
+| `error: no kagent CLI` або помилка версії | [L1.0](../L1.0-tools/README.uk.md): CLI має бути `1.0.1` |
+| Хід завершується помилкою від провайдера | Неправильний ключ провайдера або модель: запустіть `../L1.3-agentgateway/test.sh` і прочитайте його усунення проблем |
+| Другий чат чекає | WorkerPool має одного worker, а один worker виконує одного Actor за раз. `WORKERS=3 task up` додає workers |
+| У Langfuse немає trace | Traces надходять пакетами; зачекайте десять секунд і перезавантажте сторінку |
+
+## Прибирання
+
+Залиште Agent для L1.5. Пізніше: `kubectl --context kind-platform delete agent hello -n kagent`.

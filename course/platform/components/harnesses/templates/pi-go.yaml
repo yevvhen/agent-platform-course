@@ -1,0 +1,174 @@
+{{- if .Values.piGo.enabled }}
+# pi-go on Agent Substrate: a Harness, an AgentTemplate and four EgressPolicies.
+# Taken from the release manifest of dimetron/pi-go (kagent-manifests.yaml, version in platform-lock.json).
+# What differs from that file: the snapshot location is the Platform's own store (s3://, not gs://),
+# the image comes from the lock file, the Harness sets KAGENT_TASK_STORE_ADDRESS, PI_MODEL and PI_BASE_URL,
+# and there is a fourth EgressPolicy, pi-go-model-egress, for the model route.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: pi-go
+  namespace: kagent
+spec:
+  # byo: the image is a pi-go process that serves kagent's A2A contract itself. A byo Harness must name
+  # its command.
+  byo: {}
+  workload:
+    image: {{ required "piGo.image is required (a digest-pinned reference)" .Values.piGo.image }}
+    command: ["pi", "a2a"]
+  env:
+    # The kagent gateway reads task state from the controller's own store. Without this address pi-go
+    # keeps its tasks in memory and every turn ends with "task not found" (gRPC status 5).
+    # The address is gRPC, written as http://. The host must be one the Agent's EgressPolicy names
+    # (pi-go-tools-egress does).
+    - name: KAGENT_TASK_STORE_ADDRESS
+      value: {{ .Values.piGo.taskStoreAddress }}
+    # A byo runtime gets no ModelConfig from kagent v1.0.1, and pi-go then falls back to an Ollama on
+    # localhost. These two name the Platform's model route instead. "openai/" picks pi-go's OpenAI client;
+    # the gateway holds the provider key, so no key is set here. The Agent must list pi-go-model-egress.
+    - name: PI_MODEL
+      value: {{ printf "openai/%s" (required "piGo.model is required (the default provider's model)" .Values.piGo.model) | quote }}
+    - name: PI_BASE_URL
+      value: {{ .Values.piGo.modelBaseUrl }}
+  substrate:
+    workerPoolRef:
+      name: {{ .Values.piGo.workerPool }}
+    snapshotPolicy:
+      location: {{ .Values.piGo.snapshotLocation }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: pi-go
+  namespace: kagent
+  labels:
+    runtime: pi-go
+spec:
+  description: pi-go coding agent running on Agent Substrate
+  modelConfig:
+    name: {{ .Values.piGo.modelConfig }}
+  systemPrompt: |
+    You are pi-go, a helpful coding and Kubernetes assistant.
+    Use tools carefully and explain actions briefly.
+  # kagent's two built-in MCP servers, reached through agentgateway (components/agentgateway, mcp.yaml).
+  # kagent-tools runs as the kagent-tools ServiceAccount, which is cluster-admin in the chart: every tool
+  # here can change the cluster.
+  tools:
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: kagent-tools
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: kagent-api-tools
+{{- if .Values.githubMcp.enabled }}
+    # GitHub's MCP server, through agentgateway like the two above.
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: github
+{{- end }}
+---
+# One Agent on the pi-go Harness, so there is something to chat with (task chat AGENT=pi-go, or the
+# kagent UI). It takes its prompt, model and tools from the AgentTemplate above and lists every policy
+# below, so it can reach its model and tools, download developer tools and clone from GitHub.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: pi-go
+  namespace: kagent
+spec:
+  harnessRef:
+    name: pi-go
+  template:
+    ref:
+      name: pi-go
+  egressPolicyRefs:
+    - name: pi-go-model-egress
+    - name: pi-go-tools-egress
+    - name: pi-go-devtools-egress
+    - name: github-egress
+---
+# The policies below do nothing until an Agent lists them in spec.egressPolicyRefs (the Agent pi-go does).
+# An actor resolves only the hostnames its policies name. github-egress is in github-mcp.yaml.
+# The model route on agentgateway (PI_BASE_URL of the Harness). Not in the release manifest.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: pi-go-model-egress
+  namespace: kagent
+spec:
+  destinations:
+  - origin: {{ trimSuffix "/v1" .Values.piGo.modelBaseUrl }}
+---
+# The two in-cluster MCP servers the AgentTemplate names.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: pi-go-tools-egress
+  namespace: kagent
+spec:
+  destinations:
+  - origin: http://kagent-tools.kagent.svc.cluster.local:8084
+  - origin: http://kagent-controller.kagent.svc.cluster.local:8083
+---
+# Developer downloads, named host by host: no wildcard. An origin allows its whole host.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: pi-go-devtools-egress
+  namespace: kagent
+spec:
+  destinations:
+  # Kubernetes: kubectl, kubeadm and release binaries; official chart repos
+  - origin: https://dl.k8s.io
+  - origin: https://kubernetes.github.io
+  - origin: https://kubernetes-sigs.github.io
+  # kagent and Agent Substrate: docs and install scripts; images and OCI Helm charts on ghcr.io (layers are served from pkg-containers.githubusercontent.com)
+  - origin: https://kagent.dev
+  - origin: https://ghcr.io
+  - origin: https://pkg-containers.githubusercontent.com
+  # agentgateway: docs and install scripts; images and charts (layers also served from pkg-containers.githubusercontent.com)
+  - origin: https://agentgateway.dev
+  - origin: https://cr.agentgateway.dev
+  # Helm
+  - origin: https://get.helm.sh
+  # arkade installer (get.arkade.dev); arkade releases themselves come from github.com (github-egress)
+  - origin: https://get.arkade.dev
+  # arkade get: CLI downloads that are not on github.com (alexellis/arkade pkg/get/tools.go)
+  - origin: https://releases.hashicorp.com
+  - origin: https://mirror.openshift.com
+  - origin: https://storage.googleapis.com
+  - origin: https://static.ampcode.com
+  - origin: https://releases.crossplane.io
+  - origin: https://packages.konghq.com
+  - origin: https://gitlab.com
+  - origin: https://dl.influxdata.com
+  - origin: https://cache.agilebits.com
+  - origin: https://opencode.ai
+  # arkade install: Helm chart repositories (alexellis/arkade pkg/apps)
+  - origin: https://argoproj.github.io
+  - origin: https://bitnami-labs.github.io
+  - origin: https://charts.bitnami.com
+  - origin: https://charts.cockroachdb.com
+  - origin: https://charts.crossplane.io
+  - origin: https://charts.gitlab.io
+  - origin: https://charts.jenkins.io
+  - origin: https://charts.jetstack.io
+  - origin: https://charts.konghq.com
+  - origin: https://confluentinc.github.io
+  - origin: https://crossplaneio.github.io
+  - origin: https://dl.gitea.io
+  - origin: https://falcosecurity.github.io
+  - origin: https://grafana.github.io
+  - origin: https://inlets.github.io
+  - origin: https://kumahq.github.io
+  - origin: https://kyverno.github.io
+  - origin: https://open-policy-agent.github.io
+  - origin: https://openfaas.github.io
+  - origin: https://portainer.github.io
+  - origin: https://prometheus-community.github.io
+  - origin: https://traefik.github.io
+  - origin: https://twuni.github.io
+{{- end }}

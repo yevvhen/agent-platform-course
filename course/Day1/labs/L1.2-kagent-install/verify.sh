@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Lab helper (read-only): shows the pieces L1.2 expects after kagent install.
+# Lab helper (read-only): shows what the Simple install created.
+# Usage: ./verify.sh          CLUSTER=<name> ./verify.sh   (default cluster: simple)
 set -u
-echo "--- namespaces ---";            kubectl get ns kagent ate-system
-echo "--- pods kagent ---";           kubectl get pods -n kagent
-echo "--- pods ate-system ---";       kubectl get pods -n ate-system
-echo "--- CRDs api.kagent.dev ---";   kubectl get crd | grep 'api.kagent.dev'
-echo "--- WorkerPool ---";            kubectl get workerpools -A
-echo "--- Harnesses ---";             kubectl get harnesses -n kagent
-echo "--- ModelConfig ---";           kubectl get modelconfigs -n kagent
-echo "--- default-model-config ---";  kubectl get modelconfig default-model-config -n kagent -o jsonpath='{.spec.model}{"  "}{.spec.openAI.apiFormat}{"\n"}'
+k() { kubectl --context "kind-${CLUSTER:-simple}" "$@"; }
+echo "--- pods ate-system ---";   k get pods -n ate-system
+echo "--- pods kagent ---";       k get pods -n kagent
+echo "--- WorkerPool ---";        k get workerpools -n kagent
+echo "--- Harnesses ---";         k get harnesses -n kagent
+echo "--- ModelConfig ---";       k get modelconfigs -n kagent
+echo "--- ArgoCD, CloudNativePG, Keycloak, agentgateway, Langfuse (expect none) ---"
+k get ns argocd cnpg-system keycloak agentgateway-system langfuse 2>&1 | sed 's/^/  /'

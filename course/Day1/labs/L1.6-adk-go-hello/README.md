@@ -1,34 +1,52 @@
-# L1.6 — The same agent in ADK Go
+# L1.6 — The same agent in ADK Go (optional)
 
-Pins: kagent `v1.0.1` / agentgateway `v1.8.1` / fork `v1.0.1`; kind `v0.33.0` + node `v1.37.0`. Ukrainian: [README.uk.md](README.uk.md).
-
-> **Role: unchanged, optional.** It is the last item of Day 1 and no later Day depends on it. It only needs a reachable gateway: your Platform's gateway through a port-forward, or the standalone gateway from L1.3 Part A. The code uses ADK Go `v2.9.1`, the course's version for its own ADK code; kagent v1.0.1 links `v2.6.0` for its managed harness.
+Ukrainian: [README.uk.md](README.uk.md). Needs: [L1.1](../L1.1-kind-cluster/README.md), Go `1.27.5` or newer. No later Day depends on this lab.
 
 ## Goal
-Write the hello agent as code with ADK Go (`google.golang.org/adk/v2 v2.9.1`, Go `1.27.5`), pointed at the gateway. Same shape as L1.4: a model, a prompt, one tool, no provider key in the process.
+
+Write the hello agent as code with ADK Go (`google.golang.org/adk/v2 v2.9.1`) and run it on your machine against the Platform's gateway: a model, a prompt, one tool, and no provider key in the process.
 
 ## Why
-`Agent` YAML covers the common case. When you need code (custom tools, workflow graphs, your own runtime), you use ADK Go, and on Day 2 you run it as a `byo` Harness. The Go ADK is also what kagent's own runtime is built on (`kagent.runtime=adk-go`).
+
+`Agent` YAML covers the common case. When you need code (your own tools, workflow graphs, your own runtime) you write it with ADK Go, and on Day 2 you run that code on the Platform as a `byo` Harness. kagent's own runtime is built on the same ADK.
 
 ## Steps
-1. Read [main.go](main.go) and [go.mod](go.mod).
-2. Fetch dependencies: `go mod tidy` (needs network; creates `go.sum`).
-3. Make the gateway reachable:
-   - Standalone (L1.3 A): `export OPENAI_BASE_URL=http://localhost:4000/v1`
-   - Kubernetes (L1.3 B): `kubectl -n agentgateway-system port-forward svc/agentgateway-proxy 8090:80 &` then `export OPENAI_BASE_URL=http://localhost:8090/v1`
-4. Run: `go run . console` and ask "Tell me about the cluster named kagent".
-5. Compare: what did `Agent` YAML give you that this code does not (Session, snapshot, sandbox)?
+
+1. Read [main.go](main.go): `openaimodel.ClientConfig.BaseURL` points the OpenAI client at the gateway, and `functiontool.New` turns a Go function into a tool.
+2. Make the gateway reachable from your machine and take a virtual key ([L1.3](../L1.3-agentgateway/README.md)):
+   ```bash
+   kubectl --context kind-platform port-forward -n agentgateway-system svc/agentgateway-proxy 8081:80 &
+   export OPENAI_BASE_URL=http://127.0.0.1:8081/v1
+   export OPENAI_API_KEY="$(kubectl --context kind-platform get secret agentgateway-virtual-keys -n kagent -o jsonpath='{.data.default}' | base64 -d)"
+   export OPENAI_MODEL="$(kubectl --context kind-platform get modelconfig default-model-config -n kagent -o jsonpath='{.spec.model}')"
+   ```
+   `OPENAI_API_KEY` is only the name the OpenAI client reads. The value is the gateway's virtual key, not a provider key.
+3. Run it and ask about a cluster:
+   ```bash
+   go run . console
+   ```
+   Type `Tell me about the cluster named kagent`. Leave with Ctrl-D.
+4. Stop the port-forward: `kill %1`.
+5. Compare with L1.4: what did the `Agent` object give you that this program does not have? (A Session with history, a snapshot, a sandbox, a trace linked to the Session.)
 
 ## Expected output
-An interactive console; the model calls `describe_cluster` and answers with the one-line summary.
+
+```
+User -> Tell me about the cluster named kagent
+Agent -> The cluster **kagent** has 1 control-plane node, is a kind cluster, and uses gVisor workers.
+```
+
+The facts in the answer come from the tool `describe_cluster`, not from the model.
 
 ## Checkpoint
-The console answers using the `describe_cluster` tool output, and the gateway log (or curl-free proof: you hold no key) shows the request.
+
+The console answers with the text of `describe_cluster`, and you exported no provider key.
 
 ## Troubleshooting
+
 | Symptom | Fix |
 |---|---|
-| `set OPENAI_BASE_URL...` | Export it (step 3) |
-| `go: ... requires go >= 1.26.6` | Upgrade Go; `GOTOOLCHAIN` may fetch it |
-| Missing go.sum entries | `go mod tidy` |
-| 401 | The gateway has no key: re-check L1.3 |
+| `set OPENAI_BASE_URL ...` or `set OPENAI_MODEL ...` | Export the variables of step 2 in the same terminal |
+| HTTP 401 | `OPENAI_API_KEY` is empty or is not a virtual key of this cluster; repeat step 2 |
+| `connection refused` | The port-forward of step 2 is not running |
+| `go: go.mod requires go >= 1.27.5` | Install Go `1.27.5` or newer ([L1.0](../L1.0-tools/README.md)) |

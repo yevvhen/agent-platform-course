@@ -1,0 +1,5 @@
+apiVersion: v2
+name: agents
+description: The Platform's own Agents (agent-builder) and your own, from the custom/ folder
+type: application
+version: 0.1.0

@@ -1,0 +1,19 @@
+{{- if .Values.piGo.enabled }}
+# Plain GitHub for an agent that clones or downloads (git, release assets). No credential: GitHub's MCP
+# server is reached through agentgateway (RemoteMCPServer "github", components/agentgateway), which holds
+# the token. The policy does nothing until an Agent lists it in spec.egressPolicyRefs.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: github-egress
+  namespace: kagent
+spec:
+  destinations:
+  - origin: https://github.com
+  - origin: https://api.github.com
+  - origin: https://raw.githubusercontent.com
+  - origin: https://codeload.github.com
+  - origin: https://objects.githubusercontent.com
+  # github.com/<owner>/<repo>/releases/download/... redirects here.
+  - origin: https://release-assets.githubusercontent.com
+{{- end }}

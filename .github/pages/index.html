@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise Agent Platform on Kubernetes and Agent Substrate</title>
+<meta name="description" content="Slides for the four Days of the course Enterprise Agent Platform on Kubernetes and Agent Substrate.">
+<link rel="stylesheet" href="course/assets/deck.css">
+<link rel="stylesheet" href="course/assets/depth.css">
+<style>
+  .slide.lead h1 { font-size: 46px; max-width: 980px; }
+  .days { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 22px; margin-top: 26px; }
+  .slide a.card { display: block; color: inherit; padding: 16px 22px 18px; }
+  .slide a.card .n { font-family: var(--mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--tron-cyan); }
+  .slide a.card h3 { margin: 6px 0 4px; font-size: 22px; }
+  .slide a.card p { margin: 0; font-size: 16px; line-height: 1.4; color: var(--fg-2); }
+  .slide a.card:hover, .slide a.card:focus-visible { border-color: var(--tron-cyan); outline: none; }
+  .slide a.card:hover .n::after, .slide a.card:focus-visible .n::after { content: "  open →"; color: var(--tron-orange); }
+  .more { margin-top: 22px; display: flex; gap: 26px; font-size: 16px; }
+  .more a { color: var(--tron-cyan); }
+</style>
+</head>
+<body>
+<div class="deck depth">
+
+<section class="slide lead">
+<div class="kicker rise">FWDays Academy · Crash course · four Days</div>
+<h1 class="rise" style="--d:.1s">Enterprise Agent Platform on Kubernetes and Agent Substrate</h1>
+<p class="muted rise" style="--d:.2s">The slides of each Day. The labs, the Platform you install and the code are in the repository.</p>
+<div class="days">
+  <a class="card rise" style="--d:.30s" href="course/Day1/slides.html"><span class="n">Day 1</span><h3>Platform foundations and the first sandboxed agent</h3><p>The Layers, the install with ArgoCD, a first Agent in a sandbox.</p></a>
+  <a class="card rise" style="--d:.38s" href="course/Day2/slides.html"><span class="n">Day 2</span><h3>Substrate internals, ADK Go agents, own harness, workflows</h3><p>Actors, workers and snapshots; your own agents and Harness.</p></a>
+  <a class="card rise" style="--d:.46s" href="course/Day3/slides.html"><span class="n">Day 3</span><h3>Governed traffic, security, extensions</h3><p>Model and tool traffic through the gateway; identity, egress, policy.</p></a>
+  <a class="card rise" style="--d:.54s" href="course/Day4/slides.html"><span class="n">Day 4</span><h3>Observability, evals, operations, capstone</h3><p>Traces, evaluation gates, upgrades, the capstone agent team.</p></a>
+</div>
+<div class="more rise" style="--d:.66s">
+  <a href="https://github.com/dimetron/agent-platform-course">Repository</a>
+  <a href="https://github.com/dimetron/agent-platform-course/tree/main/course/Day1">Day 1 labs</a>
+  <a href="https://github.com/dimetron/agent-platform-course/tree/main/course/platform">The Platform</a>
+</div>
+<footer><span>Enterprise Agent Platform on Kubernetes and Agent Substrate</span><span>In a deck: ←/→ move · F full screen</span></footer>
+</section>
+
+</div>
+<script src="course/assets/terms.js"></script>
+<script src="course/assets/deck.js"></script>
+</body>
+</html>

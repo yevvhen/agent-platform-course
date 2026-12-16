@@ -1,53 +1,56 @@
-# L1.0 — Learner environment та інструменти
+# L1.0 — Інструменти
 
 > Переклад з `README.md` (англійською). Версії, команди та код ідентичні.
 
-Повний список із командами встановлення: [PREREQUISITES](../../PREREQUISITES.uk.md). Pins: kagent `v1.0.1` / fork `v1.0.1` / agentgateway `v1.8.1`; kind `v0.33.0` + вузол `v1.37.0`. English: [README.md](README.md).
-
-> **Роль змінилась.** Раніше ця лаба була «встановити інструменти на ноутбук». Тепер це «отримати **Learner environment**, що може запустити всю Platform»: **Codespace** (dev container із prebuild) або **Local deploy** (ваша машина). Обидва доступні лише на localhost. **Ще не побудовано:** dev container. Lock-файл — це `course/platform/platform-lock.json`, а `check-tools.sh` оновлено 2026-12-06 під Production install.
+English: [README.md](README.md). Що і як встановити: [PREREQUISITES](../../PREREQUISITES.uk.md).
 
 ## Мета
-Одне Learner environment, де працює Docker і кожен інструмент має зафіксовану версію, перевірену одним read-only скриптом.
+
+Docker працює, і кожен інструмент, потрібний Platform і лабам, має зафіксовану версію. Це перевіряє один скрипт, який лише читає.
 
 ## Кроки
-1. Оберіть:
-   - **Codespace:** відкрийте Platform repo у Codespace, щоб стартував prebuild. Інструменти й завантажені образи приходять із dev container. Розмір машини вирішується лише після записаного dry run.
-   - **Local deploy:** встановіть інструменти зі списку в [PREREQUISITES](../../PREREQUISITES.uk.md).
-2. Перевірка:
-   ```bash
-   ./check-tools.sh
-   ```
-   Скрипт перелічує те, що потрібно для Production install (docker, kind, kubectl, git, jq, curl), те, що потрібно лабам (go, kubectl-ate, kagent версії `1.0.1`), і те, що необов'язково (task, helm). Він також повідомляє, чи вільний порт 8080. Він нічого не встановлює. Та сама перевірка: `task tools` з `course/platform`.
-3. Переконайтесь, що Docker запущений: `docker info | head -n 5`.
 
-## Очікуваний вивід (observed 2026-12-06, версії скорочено)
+1. Встановіть інструменти зі списку в [PREREQUISITES](../../PREREQUISITES.uk.md).
+2. Запустіть перевірку. Вона нічого не встановлює:
+   ```bash
+   ./check-tools.sh          # the same from the repository root or course/platform: task tools
+   ```
+
+## Очікуваний вивід
+
 ```
 --- needed by the Production install ---
-docker   ok   Docker version ...
-kind     ok   kind v0.33.0 go...
-kubectl  ok   Client Version: v1.37.x   # v1.35.x only on the fallback
-git      ok   git version ...
-jq       ok   jq-1.8.x
-curl     ok   curl 8.x
+docker      ok   Docker version 29.10.1, build c48360f51c
+kind        ok   kind v0.33.0 go1.27.1 darwin/arm64
+kubectl     ok   Client Version: v1.37.4
+git         ok   git version 2.56.1
+jq          ok   jq-1.8.2
+curl        ok   curl 8.7.1 ...
 --- needed for the labs ---
-go          ok   go version go1.27.x
+go          ok   go version go1.27.5 darwin/arm64
 kubectl-ate ok   /Users/<you>/.local/bin/kubectl-ate
-kagent      ok   {..."kagent_version":"1.0.1"}
+kagent      ok   {"build_date":"2026-11-12","git_commit":"558e3d7","kagent_version":"1.0.1"}
 --- optional ---
-task        ok   3.54.0
-helm        ok   v3.18.x or newer
+task        ok   3.55.0
+helm        ok   v4.3.3+gcd79a89
+target: kind v0.33.0 | kubectl v1.37.x | go >= 1.27.5 | kubectl-ate v1.0.1 | kagent v1.0.1 | task v3.54.0
 port     8080 on 127.0.0.1 is free
 ```
-`kagent` має надрукувати `1.0.1`: старіший CLI у PATH (на тестовому хості був `0.7.2`) не може працювати з цією Platform, і тоді скрипт друкує `WRONG VERSION` і завершується з ненульовим кодом. `go` обов'язковий: агенти цього курсу написані на Go з ADK. `helm` потрібен лише для Simple install (L1.2).
+
+- `kagent` має надрукувати `1.0.1`. Старіший CLI не може говорити з цією Platform; тоді скрипт друкує `WRONG VERSION` і завершується з ненульовим кодом.
+- `go` має бути `1.27.5` або новіший: агенти цього курсу написані на Go з ADK.
+- `task` і `helm` необов'язкові. Жодна лаба не потребує `helm`: charts рендерить ArgoCD.
+- Порт `8080` має бути вільний до L1.1. Після L1.1 скрипт каже, що порт зайнятий, і це правильно.
 
 ## Checkpoint
-Вставте вивід `./check-tools.sh` без рядків `MISSING` і `WRONG VERSION`.
+
+У виводі `./check-tools.sh` немає рядків `MISSING`, `WRONG VERSION` і `TOO OLD`, а код виходу дорівнює `0`.
 
 ## Усунення проблем
-| Симптом | Причина / виправлення |
+
+| Симптом | Що робити |
 |---|---|
-| Codespace довго стартує | Prebuild може бути не готовий; тоді образи завантажуються при старті, що ламає бюджет встановлення 20–30 хвилин. Рішення інструктора |
-| `kagent: command not found` | Потрібен лише для Simple install і як клієнт. `get-kagent` ставить у `/usr/local/bin` (`KAGENT_INSTALL_DIR`) і може використати sudo |
-| `get-kagent` ставить іншу версію | Він приймає `--version`; завжди передавайте `--version v1.0.1` |
-| Docker daemon не запущений | Запустіть Docker Desktop / `systemctl start docker` |
-| Немає доступу до Platform з телефона чи іншого пристрою | Так і задумано: лише localhost. Це Add-on Tailscale, а не Day 1 |
+| `kagent  WRONG VERSION` | Старіший kagent CLI стоїть першим у вашому `PATH`. Запустіть `course/platform/bootstrap/install-kagent-cli.sh` (він встановлює в `~/.local/bin`) і поставте `~/.local/bin` перед текою старого CLI або видаліть старий |
+| `kubectl-ate  MISSING` | `course/platform/bootstrap/install-kubectl-ate.sh`, потім перевірте, що `~/.local/bin` є у вашому `PATH` |
+| `docker   daemon is NOT running` | Запустіть Docker Desktop або `systemctl start docker` |
+| `port 8080 ... is in use` до L1.1 | `lsof -iTCP:8080 -sTCP:LISTEN` показує процес; зупиніть його |

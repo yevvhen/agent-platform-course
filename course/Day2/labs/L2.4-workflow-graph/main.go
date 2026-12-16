@@ -15,8 +15,8 @@
 // Then:  type "refund for invoice 42", answer the prompt with "yes".
 //
 // API shape from google/adk-go examples/workflow/{routing/string,routing/llm,hitl_simple}/main.go and
-// workflow/{join_node,validation}.go. The module is pinned to ADK Go v2.9.0 (compiled and tested locally with
-// Go 1.27.4); kagent v1.0.1 itself links v2.6.0. Provenance: demos/day2/adk-go/workflow-routing/main.go.
+// workflow/{join_node,validation}.go. The module is pinned to ADK Go v2.9.1 (Go 1.27.5);
+// kagent v1.0.1 itself links v2.6.0. Provenance: demos/day2/adk-go/workflow-routing/main.go.
 //
 // Teaching point: this graph runs in YOUR process. The managed kagent harness does not run a graph yet;
 // to host one on kagent you ship it as a byo harness (L2.3 wiring) or wait for a graph-capable harness.
@@ -129,7 +129,7 @@ func gatewayModel(ctx context.Context) (model.LLM, error) {
 
 const (
 	defaultBaseURL = "http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1"
-	defaultModel   = "gpt-5-mini"
+	defaultModel   = "gpt-oss:120b"
 )
 
 func prepare(_ agent.Context, msg string) (string, error) { return msg, nil }

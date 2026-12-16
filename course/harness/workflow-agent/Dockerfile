@@ -19,7 +19,6 @@ ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/workflow-agent ./cmd/workflow-agent
 
 FROM gcr.io/distroless/static:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
-# Not nonroot-only: the bootstrap step writes /config and /data; [UNVERIFIED] which uid the BYO workload
 # runs as under Substrate. Run as root inside the sandbox until a test says otherwise (as L2.3 does).
 USER 0:0
 COPY --from=build /out/workflow-agent /workflow-agent

@@ -1,0 +1,43 @@
+{{- if .Values.claude.enabled }}
+# What the Claude Harness (claude-default, from the kagent chart) needs to answer a turn here.
+# The Harness refuses any ModelConfig that is not Anthropic, Bedrock or Vertex, and for Anthropic it
+# insists on apiKeySecret. That Secret holds a virtual key of the gateway (made by the sso-secrets Job),
+# which the runtime sends as x-api-key. The Anthropic key itself stays in the gateway
+# (Secret agentgateway-system/claude-secret).
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: claude-model-config
+  namespace: kagent
+spec:
+  provider: Anthropic
+  model: {{ .Values.claude.model | quote }}
+  apiKeySecret: {{ .Values.virtualKeysSecret }}
+  apiKeySecretKey: claude
+  anthropic:
+    baseUrl: {{ .Values.claude.baseUrl }}
+---
+# One Agent on the Claude Harness, so there is something to chat with in the kagent UI.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: claude
+  namespace: kagent
+spec:
+  harnessRef:
+    name: claude-default
+  template:
+    inline:
+      description: An agent on the Claude Harness (the Claude runtime owns the loop)
+      systemPrompt: |
+        You are a helpful assistant running on the Platform. Answer briefly.
+      modelConfig:
+        name: claude-model-config
+{{- if .Values.githubMcp.enabled }}
+      tools:
+        - mcp:
+            server:
+              kind: RemoteMCPServer
+              name: github
+{{- end }}
+{{- end }}

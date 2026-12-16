@@ -1,109 +1,38 @@
-# L2.1 Book chapters 3-5 on the Platform's Substrate, then the same objects under a kagent Agent
+# L2.1 Trace a kagent Agent down to its Actor
 
-> Replaces the trace-only L2.1 of 2026-11-15. Stack per ADR-0008: kagent v1.0.1, fork v1.0.1, kind v0.33.0 + node v1.37.0 (fallback v0.31.0 + v1.35.0). Ukrainian: [README.uk.md](README.uk.md). Index: [../README.md](../README.md).
-> The folder keeps its old name because the scripts of part B live here.
+> — Local deploy (macOS arm64, kind), kagent v1.0.1, fork v1.0.1, agentgateway v1.8.1.
+> Ukrainian: [README.uk.md](README.uk.md). Index: [../README.md](../README.md).
+> The folder keeps its old name because the scripts of this lab live here.
 
 ## Goal
 
-1. **Part A.** Run Book chapters 3-5 with the book's deterministic agent against the Substrate your Platform already runs: WorkerPool, ActorTemplate and golden Tag; capacity, the router, 503 and request parking; snapshot fidelity (MEMORY fidelity vs VOLUMES fidelity), Suspend, Pause and forks.
-2. **Part B.** Show the same Substrate objects under a kagent `Agent`: Agent → `harnessRef` → WorkerPool → SandboxConfig → revision → golden snapshot. A kagent Session runs as one Actor.
+Follow one kagent `Agent` through the same Substrate objects the Platform runs: Agent → `harnessRef` → WorkerPool → SandboxConfig → revision → golden snapshot. A kagent Session runs as one Actor.
 
-## Credit and licence
-
-Part A is the work of `solo-io/substrate-book-src` (https://github.com/solo-io/substrate-book-src), the examples for Christian Posta's *Agent Substrate* book, licensed **Apache-2.0**. Pinned commit `e655c83`. Nothing from it is copied here. If an adapter ever has to copy a file, it carries the licence text and a NOTICE.
-
-Michael Levan's `Agentic-AI-The-Hard-Way` (https://github.com/AdminTurnedDevOps/Agentic-AI-The-Hard-Way) has **no licence**: cite and link only. Further reading in `isolated-agent-substrate/`: `microvm.md`, `multiplexing.md`, `worker-packing.md`, `cost-comparison.md` (topics the book lacks). The author says they were not run end to end, and we have not run them either. Do not copy the literal API key pattern in `multiplexing.md`.
+Time: about 30 minutes.
 
 ## Prerequisites
 
-- Day 2 start state ([../README.md](../README.md)): the Platform is running; **you install nothing**. Snapshots go to the shared S3 store, bucket `ate-snapshots`.
-- `git`, `kubectl`, `jq`, a `kubectl-ate` that reports fork v1.0.1, a credential and an access policy for it.
-- Part A also needs the book's three demo images (agent, webapp, source-control) built and pushed by digest. The book publishes none. Where the course publishes them is not decided.
+- Day 2 start state ([../README.md](../README.md)): the Platform is running. You install nothing.
+- `kubectl`, `jq`, `kubectl ate` (pinned `v1.0.1`) and the kagent CLI (pinned `v1.0.1`, run through the Platform's wrapper).
+
+Work from the lab folder. Every script below runs from here:
 
 ```bash
-git clone https://github.com/solo-io/substrate-book-src "$HOME/src/substrate-book-src"
-git -C "$HOME/src/substrate-book-src" checkout e655c83
+cd course/Day2/labs/L2.1-trace-revision
 ```
 
-**Never run `scripts/setup-kind.sh`, `scripts/test-lab.sh` or `tests/verify_chapters.py` against your Platform.** The first builds a second cluster; the others delete Worker pods and patch platform ConfigMaps.
+## The lab
 
-As shipped, the book cannot run against an existing Substrate. A course adapter must override the following. Each fix is `inferred`.
-
-| # | Override | Why |
-|---|---|---|
-| 1 | `KUBECTL_CONTEXT` must be an input; drop the `startswith("kind-")` check | `lib.sh:13-14` assigns it unconditionally |
-| 2 | `kubectl-ate` version gate (`v1.0.0` or commit `563df06...`) matches the Platform's CLI, or is relaxed; Linux binary for the webapp image | `lib.sh` `ensure_cli`, `Dockerfile` |
-| 3 | Lock file: point at the course lock or skip exact-digest assertions | `setup-kind.sh`, `verify_chapters.py:149-153` |
-| 4 | Platform values (in the Platform repo, not the adapter): `atenetRouter.ingressAllowedSPIFFEIDs` includes the webapp, `atenetRouter.requestParking.budget`, and `ate-api-authentication` accepts the webapp's ServiceAccount token | `substrate-values.yaml`, `setup-kind.sh:92-101` |
-| 5 | Names `book-workbench`, `generic-worker`, `repo-workbench`: parametrise only on collision | `lib.sh:15-19` |
-| 6 | Build and push the three images by digest | `deploy-example.sh`, `Dockerfile` |
-| 7 | Cluster-scoped RBAC (ClusterRole/Binding, Role in `ate-system`) goes to the Platform repo | `platform.yaml.tmpl:43-94` |
-| 8 | Chapter 4 and 5 assertions take Worker count/capacity, router ConfigMap name, the S3 listing and the `gs://ate-snapshots/atespaces/book-workbench/` prefix as inputs; no ConfigMap patching (ArgoCD self-heal) | `verify_chapters.py:96-111, 437-441` |
-| 9 | Worker deletion and atelet restart only on a disposable Local deploy | `verify_chapters.py:625-630` |
-| 10 | Teardown deletes what the Platform repo created, by name | `teardown-example.sh:31-32` |
-
-## Part A: the book's chapters
-
-The agent is the book's "Repo Workbench": a deterministic 7-step repo-repair state machine, no LLM. Commands below are as the book prints them or as its verifier runs them. Run them through the adapter, which does not exist yet. Output strings are the book's own checkpoints, not our recordings.
-
-### A1. Chapter 3: WorkerPool, ActorTemplate, golden Tag, Actors
-
-```bash
-kubectl get workerpools -n book-workbench
-kubectl get pods -n book-workbench
-kubectl ate get actor-template repo-workbench -a book-workbench
-kubectl ate get actors -a book-workbench                  # expect: none
-kubectl ate create actor repo-workbench-1 -a book-workbench --template repo-workbench
-kubectl ate get actors -a book-workbench ; kubectl ate get workers
-kubectl ate suspend actor repo-workbench-1 -a book-workbench --mode sync
-kubectl ate get actor repo-workbench-1 -a book-workbench
-```
-
-Advance the agent in the book's web UI between suspend and resume (`./scripts/open-workbench.sh` forwards port 8080). **Checkpoints:** a new Actor is `ACTOR_STATE_SUSPENDED` with no Worker assignment; resume shows step 0; a second Actor reuses the same Worker; after suspend and resume the step, transcript and files are unchanged; replaying a stale step is rejected with HTTP 409.
-
-### A2. Chapter 4: capacity, the router, 503 and parking
-
-```bash
-kubectl ate resume actor repo-workbench-2 -a book-workbench      # expect: ResourceExhausted
-# request Actor 2's state through the book's web app / router     # expect: HTTP 503 after the parking budget
-kubectl ate suspend actor repo-workbench-1 -a book-workbench --mode sync   # frees the Worker; a parked request can now succeed
-```
-
-**Checkpoints:** one running Actor (512 MiB in the book) fills the Worker (960 Mi in the book's lab); Actor 2 stays `SUSPENDED`; the router answers 503 after the budget (the book lab sets 5 s, the release default is 60 s). **Not for the shared Platform:** the book's recovery step (delete the Worker pod, see `ACTOR_STATE_CRASHED`, `kubectl ate revert actor ...`, `kubectl ate resume actor ...`) and the 30 s budget patch. Instructor demo or disposable Local deploy only.
-
-### A3. Chapter 5: snapshot fidelity, Suspend, Pause, forks
-
-```bash
-kubectl ate suspend actor repo-workbench-1 -a book-workbench --mode async   # local snapshot now, durable copy pending
-kubectl ate get actor-template repo-workbench -a book-workbench -o json     # copy, set preferredFidelity=SNAPSHOT_FIDELITY_VOLUMES, rename repo-workbench-data
-kubectl ate create actor-template -f -                                      # the VOLUMES fidelity copy
-kubectl ate create actor repo-workbench-3 --template repo-workbench-data -a book-workbench
-kubectl ate create tag step-6-review --actor repo-workbench-1 -a book-workbench
-kubectl ate create actor repo-workbench-4 --tag step-6-review -a book-workbench
-```
-
-Listing the snapshot objects in bucket `ate-snapshots` is **an adapter job**: the book does it with `kubectl exec` into `deploy/rustfs`, which is wrong for the shared store. No command is given here.
-
-**Checkpoints:** a MEMORY fidelity snapshot is 12 objects; async suspend leaves a local snapshot with the durable copy `PENDING`; with VOLUMES fidelity the step resets to 0 but the repaired `src/slugify.py` stays (the `DurableDir`); the Actor forked from Tag `step-6-review` resumes at step 6; deleting the fork removes its snapshot.
-
-**Pause.** The glossary defines Pause as a local-snapshot operation on the same Worker, not an Actor state. The book does not use the word, and we found no Pause command at fork v1.0.0. Do not run or demo a `pause` command; `suspend --mode async` is the observable behaviour. <!-- pin:evidence -->
-
-### A4. Same objects, kagent view
-
-Keep the Atespace and the Actors list open and go to part B. A kagent Session will show up as one Actor in the same listing.
-
-## Part B: the same objects under a kagent Agent
-
-Read-only. Needs the `assistant` Agent if you have none:
+### B0. Create the `assistant` Agent (skip if you have it)
 
 ```bash
 kubectl apply -f assistant-agent.yaml
 kubectl wait --for=condition=Ready agent/assistant -n kagent --timeout=300s
 ```
 
-The first Ready takes about a minute: the controller compiles a revision, applies an ActorTemplate in ate-api, and the golden runtime boots and is snapshotted.
+Expected: `agent.api.kagent.dev/assistant condition met`. The Agent was Ready 20 s after the apply in the run. The controller compiles a revision, applies an ActorTemplate in ate-api, and the golden runtime boots and is snapshotted.
 
-Compare with part A: the book's ActorTemplate has MEMORY fidelity; kagent's templates and Sessions use VOLUMES fidelity, so process memory does not survive a suspend.
+kagent's templates and Sessions use VOLUMES fidelity, so process memory does not survive a suspend.
 
 ### B1. Read the Agent status
 
@@ -111,34 +40,41 @@ Compare with part A: the book's ActorTemplate has MEMORY fidelity; kagent's temp
 AGENT=assistant NS=kagent ./trace-agent.sh        # all sections, read-only
 ```
 
-Section 1 prints the four `status` facts that matter:
+Section 1 prints the facts that matter:
 
 | Field | Meaning |
 |---|---|
-| `conditions` | `Accepted`, `ResolvedRefs`, `Compatible`, `Ready`, and `EgressPoliciesApplied` |
+| `conditions` | `Accepted`, `EgressPoliciesApplied`, `ResolvedRefs`, `Compatible`, `Ready` |
 | `desiredRevision` | the revision compiled from the current spec; empty when compilation failed |
 | `latestSuccessfulRevision` | the revision new Sessions pin; it stays at the old value during pending or failed edits |
 | `workloadImage` | the digest-pinned runtime image of the desired revision |
 
-**Expected:**
+**Expected** (as seen on 2026-12-11; your hashes differ):
 
 ```text
 Accepted=True (Accepted)
-ResolvedRefs=True (...)
-Compatible=True (...)
-Ready=True (...)
-desiredRevision=<digest-like id>
-latestSuccessfulRevision=<same id once the golden snapshot is ready>
-workloadImage=ghcr.io/kagent-dev/...@sha256:...
+EgressPoliciesApplied=True (Applied)
+ResolvedRefs=True (Resolved)
+Compatible=True (Compatible)
+Ready=True (Ready)
+desiredRevision=<64 hex>
+latestSuccessfulRevision=<64 hex, equal to desiredRevision>
+workloadImage=ghcr.io/kagent-dev/kagent/golang-adk@sha256:<64 hex>
 ```
 
 ### B2. Find the Harness, pool and sandbox class
 
-The same script follows `spec.harnessRef` to the Harness, then `spec.substrate.workerPoolRef` to the WorkerPool, then prints `status.sandboxClasses[]`. Answer:
+The same script follows `spec.harnessRef` to the Harness, then `spec.substrate.workerPoolRef` to the WorkerPool, then prints `status.sandboxClasses[]`. On the Platform it shows:
+
+- Harness `kagent-default`: `kagent: {}`, no `workload` block, pool `kagent-default`, snapshot location `s3://ate-snapshots/kagent/`.
+- WorkerPool `kagent-default`: `class=gvisor configRef=gvisor-default`.
+- SandboxConfig `gvisor-default`.
+
+Answer:
 
 1. Which runtime variant does the Harness select (`kagent`, `codex`, `claude` or `byo`)?
-2. Is there a `workload` block? (For the built-in Harnesses it is omitted; the release image is chosen by the controller.)
-3. Which sandbox class does the pool use, and which `SandboxConfig` does it resolve to (`gvisor-default` or `microvm`)?
+2. Is there a `workload` block? (For the built-in Harnesses it is omitted; the controller chooses the release image.)
+3. Which sandbox class does the pool use, and which `SandboxConfig` does it resolve to?
 
 ### B3. Ask the schemas, not the docs
 
@@ -146,7 +82,11 @@ The same script follows `spec.harnessRef` to the Harness, then `spec.substrate.w
 ./explain.sh        # kubectl explain for agent.status, harness.spec, workerpool.spec ...
 ```
 
-Use `kubectl explain harness.spec.substrate --api-version=api.kagent.dev/v1alpha3` to see which fields are required (`workerPoolRef`, `snapshotPolicy.location`). If the old `kagent.dev` Agent API is also installed, always pass `--api-version`.
+Expected: seven sections, no error. In `harness.spec.substrate`, `workerPoolRef` and `snapshotPolicy` are marked `-required-`. To look at one path, pass `--api-version`:
+
+```bash
+kubectl explain harness.spec.substrate --api-version=api.kagent.dev/v1alpha3
+```
 
 ### B4. Look at what Substrate does
 
@@ -156,56 +96,94 @@ AGENT=assistant ./ate-logs.sh ate-controller
 AGENT=assistant ./ate-logs.sh ate-api-server
 ```
 
-The scripts discover pod names; they do not assume them. You are looking for ActorTemplate creation and the golden Actor reaching a snapshot, in the minutes around your Agent's creation.
+The scripts discover pod names; they do not assume them. Expected: `ate-controller` log lines are JSON `Handle RPC` records, for example `GetActorTemplate` for the template `assistant-<12 hex>` and `GetActor` for the golden Actor. Look for them in the minutes around your Agent's creation.
 
-### B5. Optional: see Actors and ActorTemplates (`kubectl ate`)
+### B5. See Actors and ActorTemplates (`kubectl ate`)
 
-Actors and ActorTemplates are **not** CRDs: `kubectl get actor` returns nothing. Only the control plane knows them.
+Actors and ActorTemplates are **not** CRDs: `kubectl get actor` answers `the server doesn't have a resource type "actor"`. Only the control plane knows them.
 
 ```bash
+kubectl ate --help                       # there is no "kubectl ate version"
 kubectl ate get atespaces
-kubectl ate get actor-templates -A
-kubectl ate get actors -A          # golden actors have a UUID name; Session actors are created suspended
+kubectl ate get actor-templates -a kagent
+kubectl ate get actors -a kagent
 kubectl ate get workers
 ```
 
-This needs a credential and an access policy. If it returns `Unauthenticated` or `PermissionDenied`, skip the step; nothing later depends on it.
+`kubectl ate` works on the Platform with no token. It prints a warning that you act as the shared identity `ate-client`. Expected: Atespace `kagent`; ActorTemplate `assistant-<12 hex>` with a Golden Tag (a UUID); one Worker in `WORKER_STATE_ACTIVE` with `ACTORS 1/1000`.
 
 ### B6. Create a Session and watch the state
 
+The kagent CLI reaches the controller through the Platform's wrapper, which opens a port-forward for one command:
+
 ```bash
-kagent agent session create --agent assistant -n kagent
-kagent agent session list -n kagent
+KAGENT=../../../platform/bootstrap/kagent-cli.sh
+SESSION=$($KAGENT agent session create --agent assistant -n kagent --output-format json | jq -r .session.id)
+echo "$SESSION"
+$KAGENT agent session list -n kagent
+kubectl ate get actors -a kagent          # the Actor session-<id> is ACTOR_STATE_SUSPENDED
 ```
 
-Per `runtime-and-lifecycle.md`, a new Session creates its Actor **suspended**; it resumes when the first message arrives and is suspended again when the turn settles. Send one message with `kagent agent invoke --session <ID> --task "hi" -n kagent` and run `kagent agent session list` again.
+A new Session creates its Actor suspended. Send one message, then look again:
+
+```bash
+$KAGENT agent invoke --session "$SESSION" --task "hi" -n kagent
+sleep 8
+$KAGENT agent session list -n kagent       # STATE is READY
+kubectl ate get actors -a kagent           # session-<id> is ACTOR_STATE_SUSPENDED again
+```
+
+Expected: the Session `STATE` is `READY`. Its Actor `session-<id>` is `ACTOR_STATE_SUSPENDED` before the first message and again 8 s after the reply: it resumes for the turn and suspends when the turn settles.
 
 ## Expected (summary)
 
-- Part A (when the adapters exist): the checkpoints under A1, A2 and A3.
-- Part B: Agent `Ready=True`, `latestSuccessfulRevision` set, `workloadImage` is a `@sha256:` reference; Harness `kagent-default` points at WorkerPool `kagent-default`, class `gvisor`, config `gvisor-default`; ate-system pods Running.
+- Agent `Ready=True`, `latestSuccessfulRevision` set, `workloadImage` is a `@sha256:` reference.
+- Harness `kagent-default` points at WorkerPool `kagent-default`, class `gvisor`, config `gvisor-default`.
+- `ate-system` pods Running; `ate-controller` logs show `Handle RPC` lines.
+- The Session's Actor is `ACTOR_STATE_SUSPENDED` before and after the turn.
 
 ## Checkpoint
 
 Write down, from your own cluster, one line each:
 
-1. Chapter 3: which state does a new Actor start in, and does it have a Worker assignment? `________`
-2. Chapter 4: what do you get for the second Actor when the Worker is full, and what frees a parked request? `________`
-3. Chapter 5: after resume, which survives with VOLUMES fidelity and which does not? `________`
-4. `latestSuccessfulRevision` of your Agent: `________`
-5. The `workloadImage` digest: `________`
-6. The WorkerPool name and sandbox class: `________`
-7. Which object would show the error if the model config were missing? (Answer: the Agent `status.conditions`, reason on `ResolvedRefs`/`Compatible`.)
+1. `latestSuccessfulRevision` of your Agent: `________`
+2. The `workloadImage` digest: `________`
+3. The WorkerPool name and sandbox class: `________`
+4. The name of your Session's Actor and its state after the reply: `________`
+5. Which object shows the error if the model config were missing? (Answer: the Agent `status.conditions`, reason on `ResolvedRefs`/`Compatible`.)
+6. Why does `kubectl get actor` return nothing? (Answer: Actors are not CRDs; only the control plane knows them.)
+7. kagent Sessions use VOLUMES fidelity. What does not survive a suspend? (Answer: process memory.)
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Check |
 |---|---|---|
 | `error: the server doesn't have a resource type "workerpools"` | CRD group is `ate.dev`, version `v1` | use `workerpools.ate.dev` |
-| Agent never Ready, `desiredRevision` empty | compile failed (missing ModelConfig or Harness) | `kubectl get agent -o yaml` conditions and `warnings` |
-| `desiredRevision` set, `latestSuccessfulRevision` empty | golden snapshot not ready yet | `ate-logs.sh`, `kubectl get pods -n ate-system` |
+| Agent never Ready, `desiredRevision` empty | compile failed (missing ModelConfig or Harness) | `kubectl get agent assistant -n kagent -o yaml`: conditions and `warnings` |
+| `desiredRevision` set, `latestSuccessfulRevision` empty | golden snapshot not ready yet | `./ate-logs.sh`, `kubectl get pods -n ate-system` |
 | `Compatible=False` | selected image missing or not digest-pinned | `workloadImage`, Harness `workload` |
 | WorkerPool condition `Resolved=False` | SandboxConfig missing or class mismatch | `kubectl get sandboxconfigs.ate.dev` |
-| `kubectl ate` unauthenticated | needs token and policy | skip B5 |
-| Part A: any command fails on context, names or images | the adapters are not built | stop; this is expected today |
-| Part A: `kubectl ate` unauthenticated | needs token and policy | — |
+| `kubectl ate version` fails | the subcommand does not exist at `v1.0.1` | `kubectl ate --help` |
+| `kubectl ate` prints a warning about `ate-client` | expected: you act as the shared identity | none needed |
+
+## What was run
+
+From the [run record], 2026-12-11, one run on one machine (`kind platform-e2e`):
+
+| Step | Result |
+|---|---|
+| B0 apply `assistant-agent.yaml` | Agent Ready 20 s after the apply |
+| B1 `trace-agent.sh` | all five conditions True; `desiredRevision` equals `latestSuccessfulRevision` |
+| B2 Harness, pool, class | `kagent-default`, `gvisor`, `gvisor-default` |
+| B3 `explain.sh` | seven sections, no error |
+| B4 `ate-logs.sh` | `Handle RPC` JSON records in `ate-controller` |
+| B5 `kubectl ate` | works with no token; Atespace, template, Worker as above |
+| B6 Session and one turn | `READY`; Actor `ACTOR_STATE_SUSPENDED` before the message and 8 s after the reply |
+
+## Background
+
+The objects this lab reads (WorkerPool, ActorTemplate, Golden Tag, Actor) are explained in the [lecture](../../Lecture.md), sections 2 and 3.
+
+## Not run
+
+- A Codespace, Linux, `amd64`: the run was one Local deploy on macOS arm64.

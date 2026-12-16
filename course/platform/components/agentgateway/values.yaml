@@ -12,6 +12,50 @@ model:
   host: ""
   pathPrefix: ""
   secretName: llm-secret
+  apiFormat: chatCompletions
+# Set by the app-of-apps from apps/values.yaml (model.extra): more providers beside the default one.
+# Each entry: { name, type, host, pathPrefix, model, secretName }.
+extraProviders: []
+# What a ModelConfig or a RemoteMCPServer tells kagent to call.
+gatewayUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local
+# The listener for MCP servers. Its own port: see templates/gateway.yaml.
+mcp:
+  port: 8080
+# Virtual keys (templates/virtual-keys.yaml). Both Secrets are made by the sso-secrets Job.
+virtualKeys:
+  secretName: virtual-keys                    # agentgateway-system: what the Gateway accepts
+  clientSecret: agentgateway-virtual-keys     # kagent: what ModelConfigs and RemoteMCPServers name
+# Langfuse's own MCP server (/api/public/mcp). The Secret holds the project's secret key (sso-secrets Job).
+# Phoenix's own MCP server (/mcp on its UI port). No key: Phoenix runs with auth off here.
+# Set by the app-of-apps: true when observability.provider is phoenix.
+phoenixMcp:
+  enabled: true
+langfuseMcp:
+  # Set by the app-of-apps: true when observability.provider is langfuse.
+  enabled: false
+  secretName: langfuse-mcp-key
+# The workflow validator: the workflow-agent image (harnesses.workflowAgent in platform-lock.json).
+workflowValidator:
+  image: ""
+# The Argo CD MCP server. Image from platform-lock.json; both Secrets come from bootstrap.sh.
+argocdMcp:
+  image: ""
+  secretName: argocd-mcp-token
+# The Gitea MCP server, only with the Gitea in the cluster (localGitea). Image from platform-lock.json.
+giteaMcp:
+  enabled: false
+  image: ""
+  secretName: gitea-mcp-token
+# Set by the app-of-apps from apps/values.yaml (githubMcp). On when bootstrap.sh finds GITHUB_TOKEN.
+githubMcp:
+  enabled: false
+  host: api.githubcopilot.com
+  path: /mcp/
+  secretName: github-mcp-token
+# Set by the app-of-apps from apps/values.yaml (harnesses.claude): Anthropic for model names "claude-*".
+claude:
+  enabled: false
+  secretName: claude-secret
 collector:
   service: otel-opentelemetry-collector
   namespace: observability

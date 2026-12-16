@@ -1,97 +1,85 @@
 # Day 2 labs: Substrate internals, own harness on ADK Go, workflows
 
-> to match ADR-0001, 0008, 0010, 0017. Stack per ADR-0008 (accepted): kagent v1.0.1, fork v1.0.1, agentgateway v1.8.1, kind v0.33.0 + node v1.37.0 (fallback kind v0.31.0 + node v1.35.0). The pins were amended on 2026-12-07; `AGENTS.md` and the lock file carry them.
+> — Local deploy (macOS arm64, kind), kagent v1.0.1, fork v1.0.1, agentgateway v1.8.1.
+> Not run: a Codespace, Linux, `amd64`; and the three design sections that have no code (L2.3 MCP toolset, L2.4 refinement loop and tool node).
 > Ukrainian: [README.uk.md](README.uk.md). Lecture: [../Lecture.md](../Lecture.md). Deck: [../slides.html](../slides.html).
-> Evidence labels: `documented`, `observed` (read in source or in a registry), `inferred`. Nothing here ran on a cluster. Output blocks are labelled **expected** and are not recordings, except where a block says "observed locally".
 
-`platform.sh`, `versions.env`, checker scripts and CI do **not** exist. Nothing below calls them. The **course adapters for the book's chapters do not exist either** ("not built).
-
-## Update 2026-12-07 — Part B of L2.3 and L2.4
-
-ADR-0020 puts an ADK block in every Day. Two labs get a **Part B**, described as **partly code, partly design**: the lab code uses ADK Go `v2.9.0`, while kagent v1.0.1's managed harness links `v2.6.0`:
-
-- **L2.3 Part B:** code (`agent.go`) for a function tool, one `before_tool` guard and a state write; the MCP toolset is design.
-- **L2.4 Part B:** code for an LLM node (`CLASSIFIER=llm`) that replaces `classify`; the iterative refinement loop and the tool node are design. It is the only Day 2 step that needs a model for a local run.
-
-Part A of both is unchanged. Lecture sections 5 and 8 are the background.
-
-## Update 2026-12-04 — what the first recorded run changes for Day 2
-
-- **The Platform these labs run on now exists** as [`course/platform/`](../../platform/README.md): Substrate, two CloudNativePG databases, kagent with the WorkerPool `kagent-default` and the Harnesses `kagent-default`, `codex-default`, `claude-default`, and the gateway. Namespaces: `kagent`, `ate-system`, `podcertificate-controller-system`.
-- **The Agent conditions, as seen** on a test Agent: `Accepted`, `EgressPoliciesApplied`, `ResolvedRefs`, `Compatible`, `Ready`, with the Ready message "ActorTemplate golden snapshot is ready" (19 s on a warm cluster). Use these names in L2.1.
-- **Substrate's view, as seen** with `kubectl ate` `v1.0.0`: `get actor-templates -a kagent` and `get actors -a kagent` work without a token and print a warning that you act as the shared identity `system:serviceaccount:ate-system:ate-client`. A Session's Actor is named `session-<session id>` and its template `kagent/<agent>-<revision prefix>`.
-- **Suspend is fast:** a new Session with no turn was `ACTOR_STATE_SUSPENDED` 6 seconds after creation (seen once).
-- **Open for `byo` labs (L2.3, L2.5):** the Platform has no local image registry. The book's setup uses a `kind-registry` container; the Platform repo does not create one yet.
-- **Not in the Platform yet:** Langfuse, so no trace step of Day 2 can work.
+Each lab ran once, on one machine (`observed 2026-12-11, kind platform-e2e, macOS arm64`). That is a record, not a measurement.
 
 ## Lab index
 
-| Lab | Title | Needs a cluster | Time | Notes |
-|---|---|---|---|---|
-| [L2.1](L2.1-trace-revision/README.md) | **Book chapters 3-5** (WorkerPool, ActorTemplate, golden Tag; capacity, router, 503, parking; snapshot fidelity, Suspend, Pause, forks) through adapters, then the same objects under a kagent Agent | yes | — | replaces the old trace-only L2.1. Part A is **not runnable until the adapters are built**; part B (the trace scripts) is |
-| [L2.2](L2.2-harness-and-template/README.md) | A custom `Harness` and a shared `AgentTemplate`; sessions pinned to revisions | yes | 45 min | course-authored, kept |
-| [L2.3](L2.3-byo-harness-adk-go/README.md) | A `byo` harness in ADK Go: build, digest-pin, deploy | yes + registry | 60-90 min, plus Part B (code and design) | course-authored, kept; chat needs the Day 1 gateway; Ready check does not. **Run 2026-12-07 on the Platform (one run, `observed 2026-12-07, kind platform, macOS arm64`):** image build and push, `Ready`, chat, the Part B tool and guard, suspend, durable session; two fixes to the lab files (registry name, `EgressPolicy`). Not observed: the `last_namespace` key, agent-runtime spans. **Part B MCP toolset: design only** (run note) |
-| [L2.4](L2.4-workflow-graph/README.md) | ADK Go workflow graph: routing + parallel + HITL, run locally. **Preview** | **no** (Part B needs a model for a local run) | 30 min, plus Part B (code and design) | course-authored, kept; accepted inside the fixed Day, preview status. **Part B LLM node run live 2026-12-07 (`observed 2026-12-07, kind platform, macOS arm64`, port-forward to the gateway, `gpt-oss:120b`): three routes and the human step worked; the refinement loop and the tool node are design only** (run note) |
-| [L2.5](L2.5-pi-go-byo/README.md) | Bonus: pi-go as `byo` (sketch) | yes | open | — |
+| Lab | Title | Needs a cluster | Time | Tested | Notes |
+|---|---|---|---|---|---|
+| [L2.1](L2.1-trace-revision/README.md) | Trace a kagent Agent down to its Actor: conditions, revisions, Harness, WorkerPool, `kubectl ate`, a Session | yes | about 30 min | 2026-12-11, PASS | every step ran |
+| [L2.2](L2.2-harness-and-template/README.md) | A custom `Harness` and a shared `AgentTemplate`; sessions pinned to revisions | yes | 45 min | 2026-12-11, PASS | a bad `modelConfig` keeps new Sessions on the last good revision |
+| [L2.3](L2.3-byo-harness-adk-go/README.md) | A `byo` harness in ADK Go: build, digest-pin, deploy | yes | 60-90 min, plus part B (tool and guard) | 2026-12-11, PASS | the Agent names `modelConfig: default-model-config` to get a virtual key. Not run: the MCP toolset of part B (design) |
+| [L2.4](L2.4-workflow-graph/README.md) | ADK Go workflow graph: routing, parallel, human step, run locally | part A: no; part B needs the gateway | 30 min, plus part B (LLM node) | 2026-12-11, PASS | part B sends the `default` virtual key. Not run: the refinement loop and the tool node |
+| [L2.5](L2.5-pi-go-byo/README.md) | Bonus: pi-go `v0.4.8` as `byo` | yes | about 20 min | 2026-12-11, PASS (on `v0.4.6`) | a lab copy (`day2-pi-go`) of the Platform's optional pi-go Harness. Not run: whether a `byo` runtime receives the MCP tools of a template |
 
-L2.4 Part A and the Go build in L2.3 work without a cluster; do them first if the cluster is not ready. Order before Day 3: L2.1, L2.2, L2.3 (Part A, then read Part B), L2.4 (Part A, then read Part B). L2.5 is optional.
+L2.4 part A and the Go build in L2.3 work without a cluster; do them first if the cluster is not ready. Order before Day 3: L2.1, L2.2, L2.3, L2.4. L2.5 is optional.
 
-## Day 2 start state
+## Day 2 start state (everything is already running)
 
-Day 2 installs nothing. The start state is what Day 1 left, installed through ArgoCD from your Platform repo:
+Day 2 installs nothing. The start state is what Day 1 left, installed through ArgoCD from your Platform repo. All rows were observed on 2026-12-11.
 
-| Item | How to check | Source |
-|---|---|---|
-| Platform pods Ready: kagent, Substrate (`ate-system`: `ate-api-server`, `ate-controller`, `atelet`, `atenet-router`, `atenet-egress`), agentgateway, the shared S3 store | `kubectl get pods -n ate-system` and `-n kagent` | ADR-0001, ADR-0009 |
-| kagent v1.0.1 with fork v1.0.1. Whether this pair runs on node v1.37.0 is not yet observed; the fallback is the book's kind v0.31.0 + node v1.35.0 | `kubectl get nodes -o wide`, `kagent version` | ADR-0008 amendment |
-| Snapshots in the shared S3 store, bucket `ate-snapshots` (RustFS is the leading candidate) | the store's own tooling; no course command chosen yet | ADR-0010 |
-| WorkerPool `kagent-default` and Harnesses `kagent-default`, `codex-default`, `claude-default` | `kubectl get workerpools.ate.dev,harnesses -n kagent` | — |
-| ModelConfig `default-model-config` | `kubectl get modelconfig -n kagent` | `observed` |
-| (L2.3 chat only) agentgateway from Day 1, reachable by a full DNS name | `kubectl get svc -A \ | grep agentgateway` | Day 1 |
-| (L2.1 part A) a `kubectl-ate` that reports fork v1.0.1 and a credential plus access policy | `kubectl ate --help`, `kubectl ate get atespaces` | — |
+| Item | How to check |
+|---|---|
+| Platform pods Ready: kagent, Substrate (`ate-system`: `ate-api-server`, `ate-controller`, `atelet`, `atenet-router`, `atenet-egress`), agentgateway, the shared S3 store | `kubectl get pods -n ate-system` and `-n kagent` |
+| kagent v1.0.1 with fork v1.0.1 on kind node v1.37.0 | `kubectl get nodes -o wide`, `kagent version` |
+| Snapshots in the shared S3 store on RustFS, bucket `ate-snapshots` | Harness `kagent-default`: snapshot location `s3://ate-snapshots/kagent/` |
+| WorkerPool `kagent-default` and Harnesses `kagent-default`, `codex-default`, `claude-default` | `kubectl get workerpools.ate.dev,harnesses -n kagent` |
+| ModelConfig `default-model-config` | `kubectl get modelconfig -n kagent` |
+| The model | `kubectl get modelconfig default-model-config -n kagent -o jsonpath='{.spec.model}'` |
+| agentgateway, reachable by a full DNS name (L2.3 chat, L2.4 part B) | `kubectl get svc -A \ | grep agentgateway` |
+| Langfuse and the OTel Collector | `http://langfuse.localhost:8080`, sign in with the **Keycloak** button |
+| `kubectl ate` (pinned `v1.0.1`) | `kubectl ate --help`, `kubectl ate get atespaces` |
 
-There is **no skip-ahead install** on Day 2. If a Day 1 checkpoint failed, repair it against Day 1's checkpoints. The old path (clone kagent, `setup-kind.sh`, `kagent install`) is removed because it builds a second cluster.
+There is no skip-ahead install on Day 2. If a Day 1 checkpoint failed, repair it against Day 1's checkpoints.
 
-### The book, by reference
+### The virtual key
 
-L2.1 uses `solo-io/substrate-book-src` (https://github.com/solo-io/substrate-book-src), the examples for Christian Posta's *Agent Substrate* book. Licence: **Apache-2.0**. The course links to it and copies nothing. Pinned commit: `e655c83`. Learners clone it themselves, outside this repo:
+Since 2026-12-11 everything that calls the gateway needs a virtual key. No file in this directory holds a key.
 
-```bash
-git clone https://github.com/solo-io/substrate-book-src "$HOME/src/substrate-book-src"
-git -C "$HOME/src/substrate-book-src" checkout e655c83
-```
+- An Agent gets the key from kagent's egress when its template names a ModelConfig (`modelConfig: default-model-config`).
+- A client on your laptop reads it from the Secret `kagent/agentgateway-virtual-keys`, key `default`, and sends it as `OPENAI_API_KEY`.
+- A call without the key is a 401 at the gateway. It shows in the Actor's log (the worker pod's log) and in the gateway's log, not as an egress error.
 
-Never run its `scripts/setup-kind.sh`. Details, the adapter override list and the checkpoints are in [L2.1](L2.1-trace-revision/README.md).
+After any chat of Day 2 the model calls show in Langfuse as the gateway's spans. A managed `kagent` Agent adds its own spans (`invoke_agent`, `generate_content`, `a2a.request`). The two `byo` images of L2.3 and L2.5 send no span of their own. Reading traces is Day 4.
+
+### Background
+
+The objects these labs read and change (WorkerPool, ActorTemplate, Golden Tag, Actor, Session, revision) are explained in the [lecture](../Lecture.md), sections 2 to 4.
 
 ## Install: tools for Day 2
 
 | Tool | Why | Check |
 |---|---|---|
-| Go `1.27.5` or newer | the lab `go.mod` files declare `go 1.27.5` (the Go security release of 2026-12-08); kagent v1.0.1 itself declares `go 1.27.3` | `go version` |
-| Docker with `buildx` | L2.3 builds one image and pushes it to the local registry | `docker buildx version` |
-| `ko` | optional alternative to Docker. **Not required and not used in the labs.** If you use it, you must still push to the registry and read the **digest**, because a `byo` image must be digest-pinned | `ko version` |
-| kubectl / jq / git | inspection, scripts, cloning the book (kind itself is Day 1) | `kubectl version --client` |
-| kagent CLI v1.0.1 | `agent session create`, `agent invoke` (not `install`: Day 2 installs nothing) | `kagent version` |
-| `kubectl ate` | read Actors and ActorTemplates (they are not CRDs). Build from the fork: `git clone --depth 1 --branch v1.0.0 https://github.com/kagent-dev/substrate && cd substrate && go install ./cmd/kubectl-ate`. **Required for L2.1 part A**, optional elsewhere | `kubectl ate --help` |
+| Go `1.27.5` or newer | the lab `go.mod` files declare `go 1.27.5` | `go version` |
+| Docker with `buildx` | L2.3 builds the image locally (optional: the lab uses the published image) | `docker buildx version` |
+| `ko` | optional alternative to Docker. Not used in the labs. A `byo` image must be digest-pinned, so you must still push it and read the digest | `ko version` |
+| kubectl / jq / git | inspection and scripts (kind itself is Day 1) | `kubectl version --client` |
+| kagent CLI v1.0.1 | `agent session create`, `agent invoke`. Install the pinned one with `course/platform/bootstrap/install-kagent-cli.sh`; `course/platform/bootstrap/kagent-cli.sh` runs one command through a port-forward to the controller | `kagent version --client` |
+| `kubectl ate` | read Actors and ActorTemplates (they are not CRDs). Install the pinned `v1.0.1` with `course/platform/bootstrap/install-kubectl-ate.sh` (it checks the SHA-256 from `platform-lock.json` and installs to `~/.local/bin`; `task install` runs it too). You have it already if you did the Day 1 prerequisites. On the Platform it works without a token: it acts as the shared identity `ate-client` and prints a warning | `kubectl ate --help` and `kubectl ate get actors -a kagent` (there is no `kubectl ate version`) |
 
-Every lab uses environment variables for secrets (`OPENAI_API_KEY`). No file in this directory holds a key.
+### Images and the registry
 
-### Why a local registry and not `kind load`
+The Platform has no image registry and needs none for these labs.
 
-A `byo` Harness must reference `image@sha256:<digest>`. `kind load docker-image` copies an image into the node's containerd under a tag; the manifest digest that the Harness needs is not guaranteed to exist there `[inferred]`. A registry returns a real manifest digest on push, which is what `build-push.sh` reads. The scripts assume a registry at `localhost:5001` (the kind registry from kagent's own `setup-kind.sh`). **Whether the Day 1 Platform provides that registry, and which one learners push to, is not decided**; until it is, treat L2.3 as build-only. If you only have `kind load`, also treat L2.3 as build-only.
-
-**Update 2026-12-07.** The first `byo` image on the Platform (the Day 4 workflow harness, ADK Go `v2.9.0`, kagent `v1.0.1` controller) ran after a lab registry was added in namespace `lab-registry`: the atelet pulls the image itself and speaks plain http only to `localhost` and RFC 1918 addresses, so the image name must be the registry Service's **ClusterIP**; `localhost:...` and `*.svc.cluster.local` names failed (run note). The Platform itself still has no registry, and L2.3 itself ran later that day with the same registry (run note).
+- L2.3 uses the image the learner repository's CI publishes, `ghcr.io/dimetron/agent-platform-course/day2-adk-byo`, referenced by digest.
+- L2.5 uses the pi-go image pinned in `platform-lock.json`.
+- A `byo` Harness must reference `image@sha256:<digest>`, because the controller refuses a tag.
+- Building and pushing your own image is optional. It needs a registry the Substrate atelet can pull from over https: the atelet pulls the image itself, so `localhost:...` names do not work.
 
 ## Cleanup
 
 ```bash
-kubectl delete -n kagent agent adk-go-byo support-a support-b pi-go --ignore-not-found
-kubectl delete -n kagent harness adk-go-byo day2-kagent pi-go --ignore-not-found
+kubectl delete -n kagent agent adk-go-byo support-a support-b day2-pi-go assistant --ignore-not-found
+kubectl delete -n kagent harness adk-go-byo day2-kagent day2-pi-go --ignore-not-found
+kubectl delete -n kagent egresspolicy day2-pi-go-egress --ignore-not-found   # never the Platform's own pi-go objects: ArgoCD owns them
 kubectl delete -n kagent agenttemplate support-persona --ignore-not-found
 kubectl delete -n kagent workerpools.ate.dev day2-pool --ignore-not-found
 rm -f course/Day2/labs/_kagent        # only if build-push.sh created the symlink
-# Book objects (L2.1 part A): the book's own teardown-example.sh is not run (it assumes its own cluster); the adapter's teardown is not built.
-# Do NOT delete the kind cluster or the registry: the cluster is the shared Platform that Days 3 and 4 use.
+# Do NOT delete the kind cluster: it is the shared Platform that Days 3 and 4 use.
 ```
 
-Deleting a Harness that Agents still reference leaves those Agents not Ready; delete Agents first (the order above).
+Deleting a Harness that Agents still reference leaves those Agents not Ready; delete Agents first (the order above). These commands removed every lab object in the run; only Platform objects remained.

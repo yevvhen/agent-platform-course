@@ -39,6 +39,10 @@ echo "--- Task $TASK_VERSION, then the course pins"
 go install "github.com/go-task/task/v3/cmd/task@$TASK_VERSION"
 (cd course/platform && task install-kind kubectl-ate install-kagent)
 
+echo "--- Docker's disk (the Codespace ACL, see course/platform/bootstrap/docker-host-fix.sh)"
+for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+course/platform/bootstrap/docker-host-fix.sh || true
+
 echo "--- check"
 course/Day1/labs/L1.0-tools/check-tools.sh || echo "Some checks failed: see the lines above."
 cat <<'EOF'

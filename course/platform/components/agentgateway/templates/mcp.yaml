@@ -1,0 +1,250 @@
+{{- $servers := list
+  (dict "name" "kagent-tools" "host" "kagent-tools.kagent.svc.cluster.local" "port" 8084 "path" "/mcp" "description" "kagent's built-in tool server (Kubernetes, Helm, Argo, ...), through agentgateway")
+  (dict "name" "kagent-api" "server" "kagent-api-tools" "host" "kagent-controller.kagent.svc.cluster.local" "port" 8083 "path" "/mcp" "description" "kagent API tools (Sessions, checkpoints, sandboxes), through agentgateway") }}
+{{- if .Values.langfuseMcp.enabled }}
+{{- $servers = append $servers (dict "name" "langfuse" "host" "langfuse-web.langfuse.svc.cluster.local" "port" 3000 "path" "/api/public/mcp" "secretName" .Values.langfuseMcp.secretName "description" "Langfuse MCP server (traces and observations, prompts, scores, datasets of the project platform), through agentgateway") }}
+{{- end }}
+{{- if .Values.phoenixMcp.enabled }}
+{{- $servers = append $servers (dict "name" "phoenix" "host" "phoenix-svc.observability.svc.cluster.local" "port" 6006 "path" "/mcp" "description" "Arize Phoenix MCP server (traces and spans, prompts, datasets, experiments), through agentgateway") }}
+{{- end }}
+{{- if .Values.githubMcp.enabled }}
+{{- $servers = append $servers (dict "name" "github" "host" .Values.githubMcp.host "port" 443 "path" .Values.githubMcp.path "secretName" .Values.githubMcp.secretName "tls" true "description" "GitHub MCP server (repositories, issues, pull requests), hosted by GitHub, through agentgateway") }}
+{{- end }}
+{{- $servers = append $servers (dict "name" "workflow-validator" "host" "workflow-validator.kagent.svc.cluster.local" "port" 8080 "path" "/mcp" "description" "Workflow validator: checks an adk.declarative/v0.2 AgentSystem document with the workflow harness's own engine and runs one offline turn, through agentgateway") }}
+# The workflow validator: the workflow-agent image started as "workflow-agent mcp" (course/harness/
+# workflow-agent, validator.go). The same image runs the Demo Workflows, so what passes here is what the
+# Harness accepts. It calls no model and stores nothing. Only agentgateway may reach it (NetworkPolicy).
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workflow-validator
+  namespace: kagent
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: workflow-validator }
+  template:
+    metadata:
+      labels: { app: workflow-validator }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      containers:
+        - name: workflow-validator
+          image: {{ required "workflowValidator.image is required" .Values.workflowValidator.image | quote }}
+          command: ["/workflow-agent", "mcp", "-addr", ":8080"]
+          env:
+            # Each check builds the document in a temporary workspace.
+            - { name: TMPDIR, value: /tmp }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workflow-validator
+  namespace: kagent
+spec:
+  selector: { app: workflow-validator }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+# The validator has no key of its own: it accepts only the Gateway's pods, and the Gateway asks every
+# caller for a virtual key.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workflow-validator
+  namespace: kagent
+spec:
+  podSelector:
+    matchLabels: { app: workflow-validator }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: agentgateway-system }
+          podSelector:
+            matchLabels: { gateway.networking.k8s.io/gateway-name: agentgateway-proxy }
+      ports:
+        - { protocol: TCP, port: 8080 }
+  # A document may name MCP servers, which the engine would connect to when it builds the graph.
+  # The validator reaches nothing: such a document fails here with a connection error instead.
+  egress: []
+{{- $servers = append $servers (dict "name" "argocd" "host" "argocd-mcp.argocd.svc.cluster.local" "port" 3000 "path" "/mcp" "secretName" .Values.argocdMcp.secretName "description" "Argo CD MCP server (read Applications, their resources and events; sync an Application), through agentgateway") }}
+# The Argo CD MCP server (github.com/argoproj-labs/mcp-for-argocd) beside Argo CD. It talks to Argo CD
+# as the account "agents" (read and sync Applications only) and accepts only callers that show its own
+# key, which agentgateway adds from the Secret {{ .Values.argocdMcp.secretName }}. Both secrets are made by bootstrap.sh.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: argocd-mcp
+  namespace: argocd
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: argocd-mcp }
+  template:
+    metadata:
+      labels: { app: argocd-mcp }
+    spec:
+      containers:
+        - name: argocd-mcp
+          image: {{ required "argocdMcp.image is required" .Values.argocdMcp.image | quote }}
+          # The image's entrypoint is the server; these are its arguments. Stateless: every request stands alone.
+          args: ["http", "--stateless"]
+          env:
+            - { name: ARGOCD_BASE_URL, value: "http://argocd-server.argocd.svc.cluster.local" }
+            - { name: ARGOCD_API_TOKEN, valueFrom: { secretKeyRef: { name: argocd-mcp, key: api-token } } }
+            # Listen on the pod address, and refuse a caller without this key.
+            - { name: MCP_BIND_ADDRESS, value: "0.0.0.0" }
+            - { name: MCP_AUTH_TOKEN, valueFrom: { secretKeyRef: { name: argocd-mcp, key: auth-token } } }
+          ports:
+            - { name: http, containerPort: 3000 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: argocd-mcp
+  namespace: argocd
+spec:
+  selector: { app: argocd-mcp }
+  ports:
+    - { name: http, port: 3000, targetPort: http }
+{{- if .Values.giteaMcp.enabled }}
+{{- $servers = append $servers (dict "name" "gitea" "host" "gitea-mcp.gitea.svc.cluster.local" "port" 8080 "path" "/mcp" "secretName" .Values.giteaMcp.secretName "description" "Gitea MCP server (files, branches, commits and pull requests of the Platform repo in the cluster's Gitea), through agentgateway") }}
+# The Gitea MCP server (gitea.com/gitea/gitea-mcp) beside the cluster's Gitea. It holds no token: each
+# request carries one, which agentgateway adds from the Secret {{ .Values.giteaMcp.secretName }} (bootstrap.sh).
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitea-mcp
+  namespace: gitea
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: gitea-mcp }
+  template:
+    metadata:
+      labels: { app: gitea-mcp }
+    spec:
+      containers:
+        - name: gitea-mcp
+          image: {{ required "giteaMcp.image is required" .Values.giteaMcp.image | quote }}
+          # The image sets no entrypoint, only a command: name the binary, or the flags replace it.
+          command: ["/app/gitea-mcp", "-t", "http", "--port", "8080"]
+          env:
+            - { name: GITEA_HOST, value: "http://gitea.gitea.svc.cluster.local:3000" }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea-mcp
+  namespace: gitea
+spec:
+  selector: { app: gitea-mcp }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+{{- end }}
+{{- range $s := $servers }}
+# MCP server "{{ .name }}" behind the Gateway: http://agentgateway-proxy...:{{ $.Values.mcp.port }}/mcp/{{ .name }}.
+# An Agent uses it by naming the RemoteMCPServer "{{ .server | default .name }}" under tools. (The kagent chart owns the
+# names kagent-tool-server and kagent-api: its own servers, with direct addresses.)
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: mcp-{{ .name }}
+  namespace: agentgateway-system
+spec:
+  mcp:
+    targets:
+      - name: {{ .name }}
+        static:
+          host: {{ .host }}
+          port: {{ .port }}
+          path: {{ .path }}
+          protocol: StreamableHTTP
+          {{- with .secretName }}
+          # The server's own credential stays in the Gateway's namespace (key "Authorization"); the Gateway
+          # sends it as "Authorization: Bearer <value>".
+          policies:
+            auth:
+              secretRef:
+                name: {{ . }}
+            {{- if $s.tls }}
+            tls:
+              sni: {{ $s.host }}
+            {{- end }}
+          {{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mcp-{{ .name }}
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: agentgateway-proxy
+      sectionName: mcp
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /mcp/{{ .name }} }
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-{{ .name }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: {{ .server | default .name }}
+  namespace: kagent
+spec:
+  description: {{ .description | quote }}
+  url: {{ $.Values.gatewayUrl }}:{{ $.Values.mcp.port }}/mcp/{{ .name }}
+  protocol: STREAMABLE_HTTP
+  timeout: 30s
+  sseReadTimeout: 5m0s
+  headersFrom:
+    - name: Authorization
+      valueFrom:
+        type: Secret
+        name: {{ $.Values.virtualKeys.clientSecret }}
+        key: mcp-bearer
+{{- end }}

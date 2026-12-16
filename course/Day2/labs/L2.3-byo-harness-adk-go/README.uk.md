@@ -1,15 +1,13 @@
 # L2.3 A `byo` harness in ADK Go: build, digest-pin, deploy
 
 > Переклад з `README.md` (англійська, джерело). Технічні терміни, код, команди, шляхи та імена CRD/полів лишаються англійською.
-> **Запущено на Platform 2026-12-07 (`observed 2026-12-07, kind platform, macOS arm64`, один прогін, одна машина; нотатка про прогін):** кроки 3-6 частини A і tool та guard з частини B спрацювали після двох виправлень файлів лаби (ім'я registry, яке atelet може завантажити; `EgressPolicy` для gateway). Ключ `last_namespace` і agent-runtime spans **не** спостерігались; MCP (B1) — дизайн. Код частини B додано 2026-12-07.
-> — kagent v1.0.1 / agentgateway v1.8.1 (оновлено 2026-11-27). English: [README.md](README.md). Індекс: [../README.uk.md](../README.uk.md).
-> Що запускалось: `go build` і `go vet` для `main.go` у scratch-копії (Go 1.27.4, 2026-11-15), `observed locally`. 2026-12-07 на Platform (`observed 2026-12-07, kind platform, macOS arm64`): збірка і push image, apply, Agent `Ready`, Session, чат, tool, guard, suspend і resume, durable session. **Не запускалось:** кластер з нуля (цей був оновлений), Linux і amd64, `DEMO_TOOLS=off`, сам ключ `last_namespace`, agent-runtime spans, MCP.
+> — Local deploy (macOS arm64, kind), kagent v1.0.1, fork v1.0.1, agentgateway v1.8.1. Не запускалось: MCP toolset з частини B (дизайн). English: [README.md](README.md). Індекс: [../README.uk.md](../README.uk.md).
 
 ## Goal
 
 Написати цикл самому (Go ADK агент), запакувати як image, закріпити digest і запустити як kagent `Harness` з `byo: {}`. Наприкінці ви вмієте сформулювати контракт `byo` і сказати, що дає платформа (`app.New`), а що ваше (цикл).
 
-## The `byo` contract
+## The `byo` contract (kagent v1.0.1 `configuration-and-compilation.md`, `go/core/test/byoa2a/main.go`)
 
 | Item | Detail |
 |---|---|
@@ -20,25 +18,32 @@
 | A2A | private A2A на `runtime.port` (80); Go-image отримує сервер, обгортку TaskStore і `/readyz` від `app.New` |
 | TaskStore | tasks створюються й завершуються через `runtime.control_plane_url`; upstream A2A-сервера лише з in-memory store **недостатньо** |
 | Version match | "Bootstrap requires matching controller and runtime images": збирайте проти **того самого** kagent, що й controller |
-| Egress | endpoints — повні DNS-імена; виклики моделі потребують дозволеного origin: BYO image не має ModelConfig, тож gateway дозволяють через `EgressPolicy` (`observed 2026-12-07`) |
+| Egress | endpoints — повні DNS-імена; BYO image не має власного ModelConfig, тож origin gateway дозволяють через `EgressPolicy` |
 | Env | `Harness.spec.env` лише літерали; secret-backed env у v1.0.1 немає |
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `main.go` | агент: bootstrap → `llmagent` над OpenAI-сумісним endpoint → executor `adka2a` → `app.New` |
-| `go.mod`, `go.sum` | `google.golang.org/adk/v2 v2.9.0`, `a2a-go/v2 v2.8.0` (піднято з `v2.7.0` kagent через ADK v2.9.0), `replace` на checkout kagent v1.0.1 |
+| `main.go` | агент: bootstrap, `llmagent` над OpenAI-сумісним endpoint, executor `adka2a`, `app.New` |
+| `agent.go`, `agent_test.go` | частина B: tool, guard і запис state та їхні офлайн-тести |
+| `go.mod`, `go.sum` | `google.golang.org/adk/v2 v2.9.1`, `a2a-go/v2 v2.8.0`, `replace` на checkout kagent v1.0.1 |
 | `Dockerfile` | два етапи, обидва base images закріплені digest |
-| `build-push.sh` | `docker buildx build --push` у `REGISTRY` (типово `localhost:5001`), друкує `IMAGE_REF=<PULL_REGISTRY>/...@sha256:...`; `PULL_REGISTRY` — ім'я, з якого завантажує atelet (див. крок 3) |
-| `harness-and-agent.yaml` | Harness `adk-go-byo` + Agent `adk-go-byo` + `EgressPolicy` для gateway (image навмисно placeholder) |
-| `apply.sh` | підставляє placeholders, застосовує, чекає Ready; необов'язкові `AGENT_NAME`, `MODEL_NAME` (типово `gpt-oss:120b`), `GATEWAY_URL`, `NS`, `WAIT` |
+| `build-push.sh` | необов'язково: зібрати й запушити у ваш registry, надрукувати `IMAGE_REF=<PULL_REGISTRY>/...@sha256:...` (крок 3, необов'язковий шлях) |
+| `harness-and-agent.yaml` | Harness `adk-go-byo`, Agent `adk-go-byo` (називає `modelConfig: default-model-config`) і `EgressPolicy` для gateway; image навмисно placeholder |
+| `apply.sh` | підставляє placeholders, застосовує, чекає Ready; необов'язкові `AGENT_NAME`, `MODEL_NAME` (типово: читається з `default-model-config` Platform), `GATEWAY_URL`, `NS`, `WAIT` |
 
 ### Version note
 
-Facts note називає ADK Go `v2.5.0` тим, "що лінкує kagent". У kagent v1.0.1 `go/go.mod` насправді вимагає `google.golang.org/adk/v2 v2.6.0` і `a2a-go/v2 v2.7.0`. Їх лінкує керований harness kagent. Код лаби перейшов на ADK Go `v2.9.0` 2026-12-07 (`observed locally`: збирається й проходить vet проти checkout v1.0.1; Go `>= 1.26.10`); чи образ, зібраний так, працює з controller v1.0.1,. Старий текст: оскільки `go.mod` робить `replace` `kagent/go` на checkout, minimal version selection у Go підніме ADK Go до `v2.6.0`, навіть якщо написати `v2.5.0` (самостійна L2.4 лишається на `v2.5.0`, який теж компілюється). Використовуйте версію, яку має ваш тег kagent; змішування не підтримується.
+Керований harness kagent v1.0.1 лінкує ADK Go `v2.6.0` і `a2a-go/v2 v2.7.0` (його `go/go.mod`). Код цієї лаби використовує ADK Go `v2.9.1` з Go `1.27.5`, що піднімає `a2a-go/v2` до `v2.8.0` у `go.mod` лаби. Образ, зібраний так, працював з controller v1.0.1 2026-12-11. Рядок `replace go.ate.dev/substrate => github.com/kagent-dev/substrate v1.0.0` повторює власний `go.mod` kagent v1.0.1; не чіпайте його. <!-- pin:evidence -->
 
 ## Steps
+
+Працюйте з теки лаби:
+
+```bash
+cd course/Day2/labs/L2.3-byo-harness-adk-go
+```
 
 ### 1. Get the kagent source at the tag you run
 
@@ -53,81 +58,92 @@ export KAGENT_SRC="$HOME/src/kagent-v1.0.1"
 
 ```bash
 ln -s "$KAGENT_SRC" ../_kagent          # go.mod: replace github.com/kagent-dev/kagent/go => ../_kagent/go
-go build -o /dev/null . && go vet .
+go build ./... && go vet ./... && go test ./...
 ```
 
-**Observed locally (scratch-копія, 2026-11-15):** обидві команди завершуються з кодом 0 без виводу. Це доводить, що код компілюється проти kagent v1.0.1 і ADK Go v2.9.0 (2026-12-07; v2.6.0 2026-11-15). Про поведінку це не доводить нічого.
-
-### 3. Build and push; read the digest
-
-```bash
-./build-push.sh
-```
-
-**Expected:** скрипт перевіряє, що checkout на `v1.0.1`, збирає під архітектуру вузла, пушить `localhost:5001/day2-adk-byo:l2-3` і друкує
+**Expected:** без помилок від `go build` і `go vet`, а далі
 
 ```text
-IMAGE_REF=localhost:5001/day2-adk-byo@sha256:<64 hex>
+ok  	example.invalid/day2-adk-byo
 ```
 
-Експортуйте: `export IMAGE_REF=localhost:5001/day2-adk-byo@sha256:...`. Тег — лише handle для push; Harness отримує digest. `localhost:5001` резолвиться всередині вузлів kind, коли існують registry і mirror `hosts.toml` для containerd, як їх налаштовує власний `setup-kind.sh` kagent.
+### 3. Get the image and its digest
 
-**Оновлення 2026-12-07.** Образ `byo` з іншої лабораторної, harness workflow Дня 4 (`course/harness/workflow-agent/`, зібраний на ADK Go `v2.9.0`), запустили на Platform зі stock controller kagent `v1.0.1`: Agent `Ready=True`, Session, три ходи чату, suspend і resume (нотатка про прогін). **Сама L2.3 запустилась пізніше того ж дня, нижче.** Як той образ дійшов до atelet: у Platform немає registry, а Substrate atelet завантажує образ сам, усередині власного pod, а не через containerd вузла. Проти lab registry (`registry:2` у namespace `lab-registry`) спробували три імені образу: `localhost:30500/...` не працює (`localhost` це pod atelet: `connection refused`), `registry.lab-registry.svc.cluster.local[:5000]/...` не працює (atelet говорить звичайним http лише з `localhost` і адресами RFC 1918: `server gave HTTP response to HTTPS client` або зависання на 30 с на порту 443), а **ClusterIP** Service (`10.96.43.37/...@sha256:...`) працює. Тож `localhost:5001` нижче на Platform у нинішньому вигляді не є робочим іменем образу; використовуйте ім'я з ClusterIP. `build-push.sh` цієї лаби тепер має ту саму змінну `PULL_REGISTRY` (виправлення 2026-12-07).
+У Platform немає registry для образів, і ця лаба його не потребує. Використайте образ, який публікує CI репозиторію студента, за digest. Пакет публічний, atelet завантажує його без secret.
 
-**Observed 2026-12-07 (`observed 2026-12-07, kind platform, macOS arm64`):** `REGISTRY=localhost:30500 PULL_REGISTRY=10.96.43.37 KAGENT_SRC=... ./build-push.sh` з push через `kubectl port-forward -n lab-registry svc/registry 30500:80` тривав близько 50 с для `linux/arm64` і надрукував `IMAGE_REF=10.96.43.37/day2-adk-byo@sha256:9de46a077a0deddd1d5e513e95c1a41023822a0f0933e9295e77d6294ce451a4`. Копія `KAGENT_SRC` не мала git-тега, тож scratch `git init` і `git tag -a v1.0.1` задовольнили перевірку скрипта (клон тега її задовольняє).
+```bash
+DIGEST="$(docker buildx imagetools inspect ghcr.io/dimetron/agent-platform-course/day2-adk-byo:main --format '{{json .Manifest}}' | sed -n 's/.*"digest": *"\(sha256:[a-f0-9]\{64\}\)".*/\1/p' | head -1)"
+export IMAGE_REF="ghcr.io/dimetron/agent-platform-course/day2-adk-byo@$DIGEST"
+echo "$IMAGE_REF"
+```
+
+**Expected:** `ghcr.io/dimetron/agent-platform-course/day2-adk-byo@sha256:<64 hex>`. Тег `main` лише дає змогу прочитати digest; Harness отримує digest.
+
+**Необов'язково: зберіть образ самі.** `build-push.sh` потребує registry, куди ви можете пушити. Substrate atelet завантажує образ сам, усередині власного pod, через https. Тому `REGISTRY` — ім'я, куди ви пушите зі свого хоста, а `PULL_REGISTRY` — ім'я, з якого завантажує atelet. Ім'я `localhost:...` для atelet не працює, а registry всередині кластера працює лише за ClusterIP його Service. Цей варіант запускався 2026-12-07 (див. [старіший запис прогону]).
+
+```bash
+REGISTRY=<registry you push to> PULL_REGISTRY=<name the atelet pulls from> ./build-push.sh
+```
+
+Скрипт друкує `IMAGE_REF=<PULL_REGISTRY>/day2-adk-byo@sha256:<64 hex>`; експортуйте його. Він пройшов 2026-12-11 з тимчасовим registry всередині кластера (`registry:2` у власному namespace, push через port-forward як `localhost:30500`, pull за ClusterIP Service): близько 4 хв для `linux/arm64`, образ став Ready і відповідав.
 
 ### 4. Declare the Harness and Agent
+
+Спершу спробуйте сирий файл, щоб побачити відмову CRD:
+
+```bash
+kubectl apply -n kagent -f harness-and-agent.yaml
+```
+
+**Expected:** відхилено, `spec.workload.image: Invalid value: "REPLACE_IMAGE_REF"`. Тепер застосуйте з образом:
 
 ```bash
 ./apply.sh
 ```
 
-`apply.sh` відмовляється від посилання без `@sha256:`. Спершу спробуйте сирий файл, щоб побачити відмову CRD:
+`apply.sh` відмовляється від посилання без `@sha256:`. Він читає `MODEL_NAME` з `default-model-config` Platform.
+
+**Expected:** Agent стає Ready через 24 с після apply (golden Actor стартує, snapshot знято), а скрипт друкує `latestSuccessfulRevision` і `workloadImage`, що дорівнює вашому `IMAGE_REF`.
+
+**Чому Agent називає `modelConfig: default-model-config`.** Образ будує власний клієнт моделі з `OPENAI_BASE_URL` і не має ключа. Gateway відмовляє у виклику без virtual key (HTTP 401, `no API Key found`). Egress kagent додає цей ключ поза sandbox, але лише для Agent, що називає ModelConfig. Тут ModelConfig модель не вибирає.
+
+**Чому `EgressPolicy`.** `byo` Harness не має власного ModelConfig, тож ніщо не дає його runtime доступу до origin gateway. `harness-and-agent.yaml` містить `EgressPolicy` (origin `http://agentgateway-proxy.agentgateway-system.svc.cluster.local`) і `Agent.spec.egressPolicyRefs`; `apply.sh` виводить origin із `GATEWAY_URL`. Без неї виклик моделі падає з `lookup agentgateway-proxy... no such host` (observed 2026-12-07).
+
+### 5. Chat
+
+CLI викликається через обгортку Platform:
 
 ```bash
-kubectl apply -n kagent -f harness-and-agent.yaml     # expected: rejected, image does not match the digest pattern
+KAGENT=../../../platform/bootstrap/kagent-cli.sh
+ID="$($KAGENT agent session create --agent adk-go-byo -n kagent --output-format json | jq -r .session.id)"
+$KAGENT agent invoke --session "$ID" --task "Say hello in one sentence." -n kagent
 ```
 
-**Expected після `apply.sh`:** Agent стає Ready (golden Actor стартує, `/readyz` відповідає на 8081, snapshot знято; близько хвилини `[inferred]`), а скрипт друкує `latestSuccessfulRevision` і `workloadImage`, що дорівнює вашому `IMAGE_REF`.
+**Expected:** Session створено, а агент відповідає одним коротким реченням через gateway. Якщо task закінчується `TASK_STATE_FAILED`, див. Troubleshooting (401).
 
-**Observed 2026-12-07 (`observed 2026-12-07, kind platform, macOS arm64`):** з `AGENT_NAME=l23-adk-go-byo` (скрипт перейменовує Harness, Agent і EgressPolicy) три об'єкти створено; `Accepted`, `ResolvedRefs`, `Compatible` і `EgressPoliciesApplied` були True; `Ready=True` ("ActorTemplate golden snapshot is ready") з'явився через 5 с після apply, це не вимірювання холодного старту; `status.workloadImage` дорівнював `IMAGE_REF`. Сирий файл відхилено, як написано вище (патерн `spec.workload.image`; placeholder origin в `EgressPolicy` теж відхиляється).
-
-**Навіщо `EgressPolicy` (виправлення цієї лаби, 2026-12-07).** `byo` Harness не має ModelConfig, тож ніщо не дає його runtime доступу до origin gateway. Перший чат без політики завершився `agent run failed`, а в логу worker pod було `dial tcp: lookup agentgateway-proxy.agentgateway-system.svc.cluster.local on 169.254.17.1:53: no such host`. `harness-and-agent.yaml` тепер містить `EgressPolicy` (origin `http://agentgateway-proxy.agentgateway-system.svc.cluster.local`) і `Agent.spec.egressPolicyRefs`; `apply.sh` виводить origin із `GATEWAY_URL`. Після застосування та сама Session відповіла без перезапуску.
-
-### 5. Chat (needs the Day 1 gateway)
+### 6. Suspend and a durable session
 
 ```bash
-kagent agent session create --agent adk-go-byo -n kagent
-kagent agent invoke --session <ID> --task "Say hello in one sentence." -n kagent
+$KAGENT agent invoke --session "$ID" --task "My name is Ada." -n kagent
+kubectl ate get actors -a kagent
+$KAGENT agent invoke --session "$ID" --task "What is my name?" -n kagent
 ```
 
-kagent CLI потрібен port-forward до controller (`kubectl port-forward -n kagent svc/kagent-controller 18083:8083`) і `--api-url http://localhost:18083 --gateway-url http://localhost:18083`, як у `course/Day1/labs/e2e/test-day1-install.sh`, розділ 6. **Observed 2026-12-07:** Session створено (стан `RUNTIME_STATE_READY`); "Say hello in one sentence." відповів "Hello!" (`observed 2026-12-07, kind platform, macOS arm64`).
-
-Агент читає `OPENAI_BASE_URL` з `Harness.spec.env` і не має ключа; agentgateway його додає. Якщо `GATEWAY_URL` відрізняється від типового в `apply.sh`, експортуйте його спершу. Без gateway цей крок падає на виклику моделі — це очікувано; перевірка Ready на кроці 4 все одно зараховується.
-
-### 6. Break it on purpose: durable or not?
-
-1. `kagent agent invoke --session <ID> --task "My name is Ada."`
-2. Зачекайте, поки хід завершиться і Actor suspend (це робить controller; публічного керування suspend для Session немає), або видаліть worker pod.
-3. `kagent agent invoke --session <ID> --task "What is my name?"`
-
-Compiler задає `session_db_url` і для BYO Harness. Якщо його використано, sqlite session store у `/data` (DurableDir) переживає suspend і агент пам'ятає. Якщо ні, `main.go` логує "no session_db_url" і використовує in-memory sessions, а відповідь губиться при заміні. **Observed 2026-12-07 (`observed 2026-12-07, kind platform, macOS arm64`): durable-випадок.** На "My name is Ada." відповіли, Actor був `ACTOR_STATE_SUSPENDED` у `kubectl ate get actors -a kagent` одразу після відповіді, а "What is my name?" у тій самій Session відповів "Your name is Ada." У логу worker pod є рядок `durable session store` і запити sqlite ADK (`session/database/service.go`); `no session_db_url` не було. Читайте лог контейнера (`kubectl ate logs actor ...` або worker pod): рядок `durable session store` проти `no session_db_url` (stdout Actor потрапляє в лог worker pod: `kubectl logs -n kagent <worker pod>`).
+**Expected:** Actor стає `ACTOR_STATE_SUSPENDED` через 12 с після першої відповіді (це робить controller; публічного керування suspend для Session немає), а друга відповідь — "Your name is Ada." Compiler задає `session_db_url` і для BYO Harness, тож sqlite session store у `/data` переживає suspend. У логу worker pod (`kubectl logs -n kagent <kagent-default-... pod>`) є рядок `durable session store` (observed 2026-12-07); `no session_db_url` означало б in-memory sessions.
 
 ## Checkpoint
 
-- `go build` і `go vet` проходять.
+- `go build`, `go vet` і `go test` проходять.
 - `IMAGE_REF` закінчується на `@sha256:` і 64 hex-символи.
 - Agent `adk-go-byo` `Ready=True`, а `status.workloadImage` дорівнює вашому digest.
-- Чат відповідає через gateway (для цього потрібна `EgressPolicy`, крок 4).
+- Чат відповідає через gateway, а "What is my name?" отримує відповідь після suspend.
 - Ви можете відповісти: що `app.New` дає автору BYO і чому версії controller та image мають збігатись?
 
-## Part B (код додано 2026-12-07; tool і guard запущено на Platform 2026-12-07; ключ state не спостерігався; MCP лишається дизайном)
+## Part B: tool, guard and state
 
-> **Код є для tool, guard і запису state; MCP toolset (B1) — лише дизайн.** Код — `agent.go` у цій теці, на ADK Go `v2.9.0`. `observed locally` 2026-12-07 (Go 1.27.4): збирається й проходить vet проти checkout kagent v1.0.1, а `agent_test.go` проходить зі scripted fake model. На Platform він запустився один раз з `gpt-oss:120b` за gateway (`observed 2026-12-07, kind platform, macOS arm64`; див. B2, B3 і таблицю evidence). Контекст: [Lecture](../../Lecture.uk.md), розділи 5.2, 5.4 і 5.5.
+> Код — `agent.go` у цій теці, на ADK Go `v2.9.1`. `go test ./...` запускає його проти scripted fake model. На Platform tool і guard запущено 2026-12-11. Контекст: [Lecture](../../Lecture.uk.md), розділи 5.2, 5.4 і 5.5.
 
-**Мета.** Розширити агента з частини A трьома речами, які вчить блок 5: tool, один guard у callback `before_tool` і State, що має пережити suspend.
-
-**Версія, один раз.** Керований harness kagent v1.0.1 лінкує ADK Go `v2.6.0`; власний ADK-код цієї лаби використовує `v2.9.0`. Така збірка піднімає `a2a-go/v2` з `v2.7.0` до `v2.8.0` у `go.mod` лаби. Чи образ `byo`, зібраний так, коректно працює з controller v1.0.1 під час виконання, `observed` 2026-12-07 для іншого образу (harness workflow Дня 4) і для образу цієї лаби (кроки 3-6 частини A).
+**Мета.** Розширити агента з частини A трьома речами, які вчить блок 5: tool, один guard у callback `before_tool` і State.
 
 ### Що робить код (`agent.go`)
 
@@ -138,40 +154,45 @@ Compiler задає `session_db_url` і для BYO Harness. Якщо його в
 | before-tool guard | `blockNamespaces`: відхиляє `kube-system`, `kagent`, `agentgateway-system`, повертаючи map з `error` | `llmagent.BeforeToolCallback` у `llmagent.Config.BeforeToolCallbacks` |
 | перемикач | `DEMO_TOOLS=off` дає простого агента з частини A | `newLoop` |
 
-`main.go` будує агента через `newLoop`. Перезберіть, запуште, прочитайте новий digest, `./apply.sh` (кроки 3 і 4 частини A). Перевірка офлайн: `go test ./...` запускає `TestToolRunsAndWritesState`, `TestBeforeToolRejectsBlockedNamespace` і `TestDemoToolsOffGivesPlainAgent` проти scripted fake model.
+`main.go` будує агента через `newLoop`, тож образ із кроку 3 уже містить tool і guard. `go test ./...` (крок 2) запускає `TestToolRunsAndWritesState`, `TestBeforeToolRejectsBlockedNamespace` і `TestDemoToolsOffGivesPlainAgent`.
 
-### B1. Додати MCP toolset (лише дизайн: коду немає)
+### B1. Design, no code: an MCP toolset
 
-У Platform для цієї лаби MCP-сервера немає. З будь-яким Streamable HTTP MCP-сервером, доступним за **повним DNS-іменем**, зміна була б такою:
+Не запускалось. З будь-яким Streamable HTTP MCP-сервером, доступним за **повним DNS-іменем**, зміна була б такою:
 
 ```go
 mcp, _ := mcptoolset.New(mcptoolset.Config{Endpoint: os.Getenv("MCP_URL")}) // MCP_URL: a literal in Harness.spec.env
 // llmagent.Config{..., Toolsets: []tool.Toolset{mcp}}
 ```
 
-Значення env — лише літерали: жодного токена в `Harness.spec.env`. Чи дозволений egress з `byo` image до цього сервера. День 3 ставить цей hop за agentgateway з ідентичністю викликача. **Очікується (дизайн):** список tools моделі показує tools сервера, а виклик — це event виклику, а за ним event відповіді (лекція 5.4).
+Значення env — лише літерали: жодного токена в `Harness.spec.env`. День 3 ставить цей hop за agentgateway з ідентичністю викликача.
 
 ### B2. Guard
 
-Попросіть агента описати `default`: tool виконується й відповідає canned-підсумком. Попросіть `kube-system`.
+Використайте свіжу Session. Попросіть агента описати `default`, потім `kube-system`:
 
-**Очікується (збігається з unit-тестом):** tool пропускається, модель отримує `{"error": "namespace ... is blocked by policy ..."}` як відповідь tool і каже вам про це. **Observed 2026-12-07 (`observed 2026-12-07, kind platform, macOS arm64`):** у свіжій Session "Describe the namespace default." відповів "The default namespace contains three pods, and all of them are currently Ready." (canned-підсумок "3 pods, all Ready"), а "Describe the namespace kube-system." — "Access to the kube-system namespace is blocked; please choose a different namespace." Те, що tool виконався, читається з відповіді: у stdout Actor немає рядка логу tool і немає spans `execute_tool` (див. таблицю evidence). Не запускалось: `DEMO_TOOLS=off`. Задайте `DEMO_TOOLS=off` у `Harness.spec.env`, і в агента tool взагалі немає.
+```bash
+$KAGENT agent invoke --session "$ID" --task "Describe the namespace default." -n kagent
+$KAGENT agent invoke --session "$ID" --task "Describe the namespace kube-system." -n kagent
+```
+
+**Expected:** для `default` tool виконується, а відповідь — canned-підсумок (3 pods, all in Ready state). Для `kube-system` tool пропускається, модель отримує `{"error": "namespace ... is blocked by policy ..."}` як відповідь tool і каже, що namespace заблоковано політикою. Формулювання — моделі. Те, що tool виконався, читається з відповіді; рядка логу tool немає.
 
 **Скажіть одним реченням:** guard зупинив модель, а не викликача. Будь-що інше в pod усе ще може робити те, що робить tool. Авторизація — справа gateway (День 3).
 
-### B3. State, що переживає suspend
+### B3. State
 
-`describe_namespace` пише `last_namespace`. Два turns в одній Session з suspend Actor між ними (його робить controller на межі task); залогуйте значення або спитайте агента про останній namespace.
-
-**Очікується.** Якщо використано `session_db_url` від компілятора, значення лишається після suspend, бо файл sqlite лежить на `/data`. Якщо в логу контейнера `no session_db_url`, його немає: sessions in-memory. Тип значення після відновлення з sqlite.
-
-**Observed 2026-12-07 (`observed 2026-12-07, kind platform, macOS arm64`):** session store був sqlite (`durable session store` у логу), а Actor suspend-ився між turns (крок 6 вище; кожен turn Session з B2 знову стартував Actor зі snapshot). На "What was the last namespace I asked you to describe?" агент відповів "kube-system". Ця відповідь може йти з історії розмови, тож вона **не** показує, що ключ `last_namespace` пережив suspend: ззовні Actor файл sqlite і State ніхто не читає, а цей прогін іншого способу не шукав.
+`describe_namespace` пише ключ `last_namespace`. Цей ключ ззовні Actor прочитати не можна, тож курс його показати не може. Показати можна, що Session переживає suspend (крок 6): session store — sqlite у `/data`.
 
 ### Part B checkpoint
 
 - `go test ./...` проходить; заблокований namespace отримує map з помилкою, дозволений — підсумок.
 - Ви можете сказати, чому guard не є авторизацією.
-- Ви знаєте, чи session store був durable (рядок логу) і, чесно, що сам ключ `last_namespace` ззовні Actor прочитати не можна.
+- Ви можете сказати, що ключ `last_namespace` ззовні Actor прочитати не можна.
+
+### Traces
+
+Образ не встановлює експортер OpenTelemetry. У Langfuse видно spans gateway для викликів моделі (service `agentgateway-proxy`, `POST /v1/chat/completions`) і жодного span від цього image (observed 2026-12-11). Agent-runtime spans (`invoke_agent`, `generate_content`) видає керований Harness `kagent`. Додати експортер у власний образ — матеріал Дня 4.
 
 ## Troubleshooting
 
@@ -180,10 +201,26 @@ mcp, _ := mcptoolset.New(mcptoolset.Config{Endpoint: os.Getenv("MCP_URL")}) // M
 | `go: ... requires go >= 1.27.5` | оновіть Go; `go.mod` лаби заявляє 1.27.5 |
 | `replace ../_kagent/go: no such file` | немає symlink з кроку 2 |
 | `buildx` не знаходить контекст `kagent` | запускайте `build-push.sh`, а не голий `docker build`; він передає `--build-context kagent=...` |
-| Apply відхилено: патерн image | використано тег; використайте digest |
+| Apply відхилено: патерн image | використано тег або placeholder; використайте digest |
 | Apply відхилено: `BYO harnesses must specify workload.command` | відсутній `command` |
-| `ImagePullBackOff` або Agent не Ready | atelet не може завантажити це ім'я образу: `localhost:...` це pod atelet, ім'я `*.svc.cluster.local` пробується лише через https; використайте ClusterIP Service registry (див. примітку «Оновлення 2026-12-07» після кроку 1 збірки; у Platform registry немає); невідповідність архітектури (`PLATFORM=linux/arm64\ | amd64`) |
+| `ImagePullBackOff` або Agent не Ready | atelet не може завантажити це ім'я образу: `localhost:...` це pod atelet, ім'я `*.svc.cluster.local` пробується лише через https; використайте опублікований образ або ClusterIP Service registry; невідповідність архітектури (`PLATFORM=linux/arm64\ | amd64`) |
 | Agent не Ready, помилка bootstrap у логах | версії image і controller різні, або origin control-plane не дозволений golden egress |
-| Виклик моделі падає, у логу worker `lookup agentgateway-proxy... no such host` | немає egress-дозволу на origin gateway: `byo` Harness не має ModelConfig; застосуйте `EgressPolicy` і `egressPolicyRefs` із `harness-and-agent.yaml` (`observed 2026-12-07`) |
+| `TASK_STATE_FAILED`, у логу Actor `OpenAI API error: 401 Unauthorized` (у логу gateway `no API Key found`) | template Agent не називає ModelConfig, тож virtual key не додається; лишайте `modelConfig: default-model-config`. Лог Actor — у логу worker pod: `kubectl logs -n kagent <kagent-default-... pod>` |
+| Виклик моделі падає, у логу worker `lookup agentgateway-proxy... no such host` | немає egress-дозволу на origin gateway: застосуйте `EgressPolicy` і `egressPolicyRefs` із `harness-and-agent.yaml` |
 | Виклик моделі падає, інакше | URL gateway |
 | `Compatible=False` | image не digest-pinned або не резолвиться |
+
+## What was run
+
+| Step | Result on 2026-12-11 |
+|---|---|
+| 2 compile | `go build`, `go vet`, `go test` проходять: `ok example.invalid/day2-adk-byo` (scratch-копія, клон kagent v1.0.1) |
+| 3 image build | `docker buildx build`, `linux/arm64`, без push, близько 3 хв, 105 MB |
+| 4 raw manifest | відхилено: `spec.workload.image: Invalid value: "REPLACE_IMAGE_REF"` |
+| 4 `apply.sh` | опублікований образ `...day2-adk-byo@sha256:<64 hex>` (тег `main`), завантажено без secret; Ready через 24 с після apply |
+| 5 chat | перший прогін без `modelConfig` впав з 401 (Troubleshooting); з ним "Say hello in one sentence." отримав відповідь |
+| B2 tool and guard | `default`: "3 pods, all in Ready state"; `kube-system`: "blocked by policy" |
+| 6 suspend | `ACTOR_STATE_SUSPENDED` через 12 с після "My name is Ada."; "What is my name?" дало "Your name is Ada." |
+| Langfuse | 26 spans gateway за всі лаби Дня 2; жодного span від цього image |
+
+Не запускалось: MCP toolset (B1), ключ state `last_namespace` (ззовні Actor не читається), spans від цього image (він не встановлює експортер), Codespace, Linux, `amd64`.

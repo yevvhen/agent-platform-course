@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Create a second WorkerPool, day2-pool, by copying the spec of the pool 'kagent install' made.
+# Create a second WorkerPool, day2-pool, by copying the spec of the pool the Platform's kagent chart made.
 # Why a copy: workerImage and the worker ServiceAccount are install-specific; copying avoids guessing them.
 # Needs: kubectl, jq. Placement labels kagent.dev/worker-pool-{name,namespace} must name THIS pool
-# (observed in helm/kagent/templates/substrate-workerpool.yaml). Whether a second pool schedules
+# (helm/kagent/templates/substrate-workerpool.yaml). The second pool schedules with no extra setup (observed 2026-12-11).
 set -euo pipefail
 NS="${NS:-kagent}"
 SRC="${SRC:-kagent-default}"

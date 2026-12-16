@@ -7,6 +7,7 @@
 #   task install                    # install the pinned kind, Task, kubectl-ate and kagent CLI
 #   export OLLAMA_API_KEY=...       # or OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY
 #   task up                         # create the cluster and install the Platform
+#   task tui                        # the same install with a terminal UI (task tui -- --watch only watches)
 #   task status                     # wait until every Application is Synced and Healthy
 #   task urls password              # where the UIs are and how to sign in
 #   task agents                     # kagent CLI: list the Agents

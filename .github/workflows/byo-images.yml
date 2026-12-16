@@ -7,6 +7,7 @@
 # Images (multi-arch, linux/amd64 and linux/arm64):
 #   ghcr.io/<owner>/agent-platform-course/day2-adk-byo     course/Day2/labs/L2.3-byo-harness-adk-go
 #   ghcr.io/<owner>/agent-platform-course/workflow-agent   course/harness/workflow-agent
+#     (also the workflow validator: the same binary started as "workflow-agent mcp", the Platform's MCP server workflow-validator)
 # Both compile against kagent v1.0.1 (go.mod replaces github.com/kagent-dev/kagent/go with a checkout of that tag),
 # ADK Go v2.9.1 and Go 1.27.5. A Harness must reference the digest the job summary prints, never a tag.
 #

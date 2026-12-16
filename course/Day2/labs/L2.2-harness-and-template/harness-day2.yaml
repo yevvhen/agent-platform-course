@@ -1,9 +1,9 @@
 # A custom Harness: kagent runtime + context compaction + its own WorkerPool (day2-pool).
-# observed in kagent v1.0.1 go/api/v1alpha3/harness_types.go:
+# From kagent v1.0.1 go/api/v1alpha3/harness_types.go:
 #   kagent.compaction needs a sliding window (compactionInterval, optional overlapSize)
 #   and/or tail retention (tokenThreshold + eventRetentionSize, together); at least one strategy.
 #   kagent.memory needs modelConfigRef = an EMBEDDING ModelConfig. Memory is left commented out:
-#   the bundled PostgreSQL from 'kagent install' has no pgvector (GA facts note), so memory is
+#   the bundled PostgreSQL has no pgvector (GA facts note); memory was not run. See the block at the bottom.
 apiVersion: api.kagent.dev/v1alpha3
 kind: Harness
 metadata:

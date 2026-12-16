@@ -15,12 +15,12 @@ A second run from scratch installed the Platform with Gitea, Keycloak and SSO: 4
 | The agentgateway UI | its admin UI is reachable behind oauth2-proxy and Keycloak |
 | How a learner reaches the UIs | `http://<name>.localhost:8080` through a second agentgateway `Gateway`, `platform-ingress`; no port-forward |
 | Where ArgoCD reads the Platform repo on Day 1 | a Gitea inside the cluster, filled by the bootstrap; GitHub is not needed on Day 1 |
-| The wave order of section 3.3 | 8 waves, 20 Applications; the table in lab L1.1 is the one that ran |
+| The wave order of section 3.3 | waves -1 to 8, 27 Applications: the table in lab L1.1 |
 | Go | a required tool: the agents of this course are written in Go with ADK |
 
 Still not built: cert-manager, the OTel Collector, Langfuse, agentevals, the CI runner, the dev container. Still not tested: a model call, the Codespace.
 
-**For the session:** the first demo after the install is the sign-in (lab L1.1 Part C): one Keycloak login, three applications. It makes the identity layer visible on Day 1 and prepares Day 3.
+**For the session:** the first demo after the install is the sign-in (lab L1.1 Part C): one Keycloak login, four applications (ArgoCD, the kagent UI, the agentgateway UI, Langfuse). It makes the identity layer visible on Day 1 and prepares Day 3.
 
 ## Update 2026-12-04 — the first recorded run
 
@@ -33,7 +33,7 @@ One run installed the core of the Platform through ArgoCD on the target pin and 
 | The Substrate pool Job under ArgoCD | works as a Sync hook Job in its own Application at wave 1, with in-cluster credentials |
 | kagent and Substrate on CloudNativePG | — |
 | Platform namespace names | `argocd`, `kagent`, `ate-system`, `podcertificate-controller-system`, `cnpg-system`, `agentgateway-system` |
-| The wave order of section 3.3 | 8 waves, 16 Applications; the table in lab L1.1 is the one that ran |
+| The wave order of section 3.3 | waves -1 to 8, 27 Applications: the table in lab L1.1 |
 | `AgentgatewayBackend` auth field | — |
 
 **Still not built:** Keycloak and SSO, cert-manager, the OTel Collector, Langfuse, agentevals, the CI runner, the dev container. Sections that walk through them are still the target design. **Still not run:** the Codespace, a model call, the Langfuse trace, suspend and resume, the Simple install.
@@ -281,7 +281,7 @@ Risks to say out loud:
 
 | | |
 |---|---|
-| Command | add `labs/L1.4-hello-agent/hello.yaml` to the Platform repo and let ArgoCD sync; then `labs/L1.4-hello-agent/chat.sh`; then open Langfuse on localhost |
+| Command | `kubectl --context kind-platform apply -f labs/L1.4-hello-agent/hello.yaml`; then `labs/L1.4-hello-agent/chat.sh`; then find the Session in Langfuse at `http://langfuse.localhost:8080` |
 | Expected (inferred) | `Ready` after a short wait; a two-sentence answer; one trace for the request in Langfuse |
 | Timebox | 15 min |
 | Fallback | `kubectl apply -f hello.yaml` directly (not GitOps, but it teaches the same objects); if the gateway fails, point the Agent at `default-model-config` and say what you lose: key control and one place for policy |
@@ -345,13 +345,13 @@ Why it is not the course path:
 - it is one imperative CLI, so labs would be scripts instead of "change Git, watch the sync";
 - it installs only kagent and Substrate (plus the bundled PostgreSQL). It does not replace the rest of the Platform: Keycloak, CNPG, the S3 store, the Collector, Langfuse, agentevals and the runner stay as ArgoCD Applications.
 
-Why it still exists on Day 1: when the sync fails live, a learner can still reach a working Agent (lab L1.2, whose content is kept for exactly this role). It is never used for daily use. The Simple install replaces only kagent, Substrate and its database; ArgoCD keeps syncing every other Application from the same Platform repo. The learner rebuilds the Production install as homework before Day 3.
+Why it still exists on Day 1: when the sync fails live, a learner can still reach a working Agent (lab L1.2). It is never used for daily use. In the lab it runs on a kind cluster of its own, which is what ran on 2026-12-11; the variant of ADR-0019 (replace only kagent, Substrate and its database while ArgoCD keeps the rest) has no run. The learner rebuilds the Production install as homework before Day 3.
 
 > The plain chart default model is `gpt-4.1-mini`; `kagent install` overrides it to `gpt-5-mini`. Know which path you used.
 
 ## 9. The same agent in ADK Go (optional, lab L1.6)
 
-An `Agent` YAML covers the common case. Code is for custom tools, workflow graphs and your own runtime. `labs/L1.6-adk-go-hello/main.go` builds an `llmagent` with `openaimodel.ClientConfig{BaseURL, API}` pointed at the gateway, one `functiontool`, and the ADK launcher. It compiles against `google.golang.org/adk/v2 v2.9.1` with Go `1.27.5`; it was never run. On Day 2 the same code becomes a `byo` Harness.
+An `Agent` YAML covers the common case. Code is for custom tools, workflow graphs and your own runtime. `labs/L1.6-adk-go-hello/main.go` builds an `llmagent` with `openaimodel.ClientConfig{BaseURL, API}` pointed at the gateway, one `functiontool`, and the ADK launcher. It uses `google.golang.org/adk/v2 v2.9.1` with Go `1.27.5` and ran on 2026-12-11 against the Platform's gateway with a virtual key (lab L1.6). On Day 2 the same code becomes a `byo` Harness.
 
 ## Checkpoints (what you show before Day 2)
 
@@ -360,11 +360,11 @@ An `Agent` YAML covers the common case. Code is for custom tools, workflow graph
 3. The hello agent answering in the CLI and the matching trace in Langfuse.
 4. Your three-line L1.5 note: what you saw after the turn, the resume latency, one thing that survives and one that does not.
 
-Skip-ahead rules are in [labs/README.md](labs/README.md#skip-ahead-path).
+Skip-ahead rules are in [labs/README.md](labs/README.md#if-a-lab-fails).
 
 ## Homework
 
-Finish L1.0 to L1.5 (L1.6 optional). Bring: the hello `Agent` manifest committed in your Platform repo, and your answer to "what would you store in the DurableDir and what would you keep in memory?"
+Finish L1.0 to L1.5 (L1.6 optional). Bring: the hello `Agent` running on your Platform, and your answer to "what would you store in the DurableDir and what would you keep in memory?"
 
 ## Sources
 

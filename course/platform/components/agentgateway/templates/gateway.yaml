@@ -1,5 +1,6 @@
-# One Gateway, one backend (the provider bootstrap.sh chose), one route. The provider key lives only in the
-# Secret llm-secret (key "Authorization"), which the bootstrap creates from your shell. It is never in Git.
+# One Gateway for everything an agent calls: models on the listener "llm" (port 80) and MCP servers on the
+# listener "mcp" (port 8080). Two ports, because kagent gives an agent one credential per origin
+# (scheme, host and port): the model key and the MCP key must not share one.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -13,58 +14,39 @@ spec:
       kind: AgentgatewayParameters
       name: agentgateway-proxy
   listeners:
-    - name: http
+    - name: llm
       protocol: HTTP
       port: 80
       allowedRoutes:
         namespaces:
           from: Same
+        kinds:
+          - { group: agentgateway.dev, kind: AgentgatewayModel }
+          - { group: gateway.networking.k8s.io, kind: HTTPRoute }
+    - name: mcp
+      protocol: HTTP
+      port: {{ .Values.mcp.port }}
+      allowedRoutes:
+        namespaces:
+          from: Same
 ---
+# The default provider (the one bootstrap.sh chose) serves every model name that no other model claims.
+# Its key lives only in the Secret {{ .Values.model.secretName }} (key "Authorization"), which the bootstrap creates from
+# your shell or env file. It is never in Git. The gateway serves /v1/chat/completions, /v1/responses,
+# /v1/messages and /v1/models for all models on this listener and picks the provider by the model name.
 apiVersion: agentgateway.dev/v1alpha1
-kind: AgentgatewayBackend
+kind: AgentgatewayModel
 metadata:
-  name: llm
+  name: default
   namespace: agentgateway-system
   annotations:
     platform/provider: {{ .Values.model.provider }}
 spec:
-  ai:
-    provider:
-      # Ollama Cloud and OpenRouter speak the OpenAI API: provider type "openai" with another host.
-      {{ .Values.model.type }}: {}
-      {{- with .Values.model.host }}
-      host: {{ . }}
-      port: 443
-      {{- end }}
-      {{- with .Values.model.pathPrefix }}
-      pathPrefix: {{ . }}
-      {{- end }}
+  {{- include "agw.llmParent" . | nindent 2 }}
+  match:
+    model: "*"
+  {{- include "agw.provider" .Values.model | nindent 2 }}
   policies:
     auth:
       secretRef:
         name: {{ .Values.model.secretName }}
-    {{- with .Values.model.host }}
-    tls:
-      sni: {{ . }}
-    {{- end }}
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: model
-  namespace: agentgateway-system
-spec:
-  parentRefs:
-    - group: gateway.networking.k8s.io
-      kind: Gateway
-      name: agentgateway-proxy
-      namespace: agentgateway-system
-  rules:
-    - matches:
-        - path: { type: PathPrefix, value: /v1/chat/completions }
-        - path: { type: PathPrefix, value: /v1/responses }
-      backendRefs:
-        - group: agentgateway.dev
-          kind: AgentgatewayBackend
-          name: llm
-          namespace: agentgateway-system

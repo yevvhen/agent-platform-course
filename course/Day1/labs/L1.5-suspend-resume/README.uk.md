@@ -1,36 +1,54 @@
-# L1.5 — Спостерігаємо idle suspend і resume
+# L1.5 — Suspend і resume
 
 > Переклад з `README.md` (англійською). Версії, команди та код ідентичні.
 
-Pins: kagent `v1.0.1` / agentgateway `v1.8.1` / fork `v1.0.1`; kind `v0.33.0` + вузол `v1.37.0`. English: [README.md](README.md).
-
-> **Роль: без змін.** Змінилась лише інфраструктура під нею: історія розмови тепер живе в CNPG `Cluster`, а snapshots ідуть у S3 store Platform, bucket `ate-snapshots`. Цитована нижче документація kagent описує kagent `v1.0.1`; що вона чинна для Platform, встановленої через ArgoCD із зовнішньою базою,. Для операції Substrate вживайте термін **Suspend**; **Pause** — інша, локальна операція snapshot (GLOSSARY).
+English: [README.md](README.md). Потрібно: Session з [L1.4](../L1.4-hello-agent/README.uk.md).
 
 ## Мета
-Побачити, що sandbox сесії призупиняється, коли хід завершено, і відновлюється при наступному повідомленні, та зрозуміти, що виживає: **розмова і durable-дані так, пам'ять процесу ні**.
 
-## Що кажуть docs (observed у v1.0.1 `docs/architecture/runtime-and-lifecycle.md`)
-- «Idle» — це межа task-а, а не таймер. Після завершення ходу (terminal або input-required) lifecycle worker призупиняє Actor і записує durable snapshot (`VOLUMES`).
-- Session логічно залишається `READY`; Substrate ingress відновлює Actor при наступній взаємодії. Публічних команд suspend/resume для Session немає.
-- Історія розмови живе в PostgreSQL (CNPG у Production install, вбудований у Simple install), не в процесі. `sessions.idleTtl` (за замовчуванням 7 днів) видаляє покинуті сесії; це **не** таймер suspend.
-- Suspend може відбутись за кілька секунд після відповіді; новий хід, що прийшов раніше, може його скасувати.
+Побачити, що sandbox Session призупиняється, коли хід закінчується, і відновлюється наступним повідомленням, і сказати, що переживає це: **розмова і довговічні дані так, пам'ять процесу ні**.
+
+## Що відбувається
+
+- «Idle» — це межа завдання, а не таймер. Коли хід закінчується, kagent робить **Suspend** для Actor, а Substrate зберігає snapshot у bucket `ate-snapshots`. Worker вільний для іншої Session.
+- Session увесь час лишається `RUNTIME_STATE_READY`. Наступне повідомлення відновлює Actor на worker. Команди, щоб призупинити чи відновити Session самому, немає.
+- Історія розмови лежить у PostgreSQL (`kagent-pg`), а не в процесі.
+- Називайте це **Suspend**. **Pause** — це інша, локальна операція зі snapshot (GLOSSARY).
 
 ## Кроки
-1. Візьміть `SESSION_ID` з L1.4. У другому терміналі: `./observe.sh <SESSION_ID>` (read-only).
-2. Надішліть: `kagent agent invoke --session <ID> --task "What word did I ask you to remember?" --stream`
-3. Після відповіді спостерігайте 30–60 секунд. Занотуйте будь-яку зміну pod-ів чи стану Actor.
-4. Зачекайте хвилину і спитайте знову: `... --task "Repeat it, and say what time it is for you."`; занотуйте затримку до першого токена (вартість resume).
-5. Подумайте: що прийшло з PostgreSQL (історія) і що було б втрачено, якби агент тримав стан лише у змінній Go?
+
+1. У другому терміналі запустіть спостерігач із `SESSION_ID` з L1.4. Він лише читає:
+   ```bash
+   ./observe.sh <SESSION_ID>
+   ```
+2. У першому терміналі, з `course/platform`:
+   ```bash
+   task chat SESSION=<SESSION_ID> TASK="What word did I ask you to remember?"
+   ```
+   Без Task: `./bootstrap/kagent-cli.sh agent invoke --session <SESSION_ID> --task "..." --stream`.
+3. Стежте за спостерігачем під час ходу і кілька секунд після нього.
+4. Зачекайте хвилину і запитайте ще раз: `TASK="Repeat it once more."` Занотуйте, скільки триває відповідь.
+5. Запишіть: яка частина відповіді прийшла з PostgreSQL і що було б втрачено, якби агент тримав слово лише у змінній Go?
 
 ## Очікуваний вивід
-Агент відповідає «pelican» після паузи. Спостерігач може показати зміну pod/Actor; стан Session сам по собі лишається `RUNTIME_STATE_READY`. Другий виклик повільніший за перший.
+
+```
+21:49:45  ACTOR_STATE_SUSPENDED worker: <none>
+21:49:48  ACTOR_STATE_SUSPENDED worker: <none>
+21:49:51  ACTOR_STATE_RESUMING worker: kagent/kagent-default-7965d96fb5-nhq7r
+21:49:54  ACTOR_STATE_SUSPENDED worker: <none>
+```
+
+Агент обидва рази відповідає "pelican". Цілий хід разом із resume тривав 2–3 секунди, тож спостерігач застає Actor на worker на один рядок або на жоден; між ходами він у стані `ACTOR_STATE_SUSPENDED` без worker.
 
 ## Checkpoint
-Нотатка з 3 рядків: що ви спостерігали після ходу, виміряна затримка resume, один приклад стану, що виживе, і один, що ні.
+
+Нотатка з трьох рядків: що показав спостерігач навколо ходу, скільки тривав хід після паузи, одна річ, що переживає suspend, і одна, що ні.
 
 ## Усунення проблем
-| Симптом | Рішення |
+
+| Симптом | Що робити |
 |---|---|
-| У pod-ах нічого не змінюється | Стан Actor може бути не pod-ом; тому лаба — «observe». |
-| Агент забув «pelican» | Інший session ID або історія не збереглась: запишіть це як знахідку, не приховуйте |
-| Дуже швидкий другий виклик | Suspend ще не відбувся; зачекайте довше і повторіть |
+| `no Actor yet` у кожному рядку | Неправильний id Session або інший кластер: `CLUSTER=<name> ./observe.sh <SESSION_ID>`. `kubectl ate get actors -a kagent --context kind-platform` показує всі Actors |
+| Ви ніколи не бачите `RESUMING` чи `RUNNING` | Хід був коротший за 3 секунди між двома рядками. Попросіть довшу відповідь |
+| Агент забуває "pelican" | Інший id Session. Session зберігає свою історію; нова Session починається порожньою |

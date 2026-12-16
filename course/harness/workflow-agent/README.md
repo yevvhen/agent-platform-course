@@ -184,6 +184,20 @@ _kagent/go/adk/pkg/agent/agent.go:479:10: cannot use ... (value of type *models.
 
 The `-tags adk_v26` and `main` runs used scratch copies of this folder with a regenerated `go.sum`.
 
+## 9a. Check a document without starting an agent (2026-12-12)
+
+> : the unit tests, both modes on a laptop, and the MCP mode on the Platform through agentgateway, where the agent `agent-builder` used it to build a workflow agent.
+
+The same binary has two more modes (`cmd/workflow-agent/validator.go`). Both use the harness's own registry, parser and graph builder on an offline model, so a document that passes is one this image accepts at start.
+
+| Mode | Command | What you get |
+|---|---|---|
+| CLI | `workflow-agent validate FILE` | JSON with `valid`, or the `stage` (`parse`, `build`) and the engine's message with the field path; exit 1 when not valid |
+| CLI, one turn | `workflow-agent validate -input "text" -reply "label" FILE` | also runs one turn offline: `ran` lists the nodes in order, `final` is the last text. `-reply` makes every model call answer with that text, which picks a route |
+| MCP server | `workflow-agent mcp -addr :8080` | Streamable HTTP at `/mcp`, stateless, with the tools `validate_agent_system`, `dry_run_agent_system` and `get_agent_system_reference` (the format on one page) |
+
+On the Platform the MCP mode runs as the Deployment `workflow-validator` in `kagent`, behind agentgateway (RemoteMCPServer `workflow-validator`). It calls no model and can reach nothing on the network, so a document that names `mcp_servers` fails there with a connection error.
+
 ## 10. Using it from Day 4 (L4.5)
 
 Path `course/harness/workflow-agent`. A learner builds the image from a v1.0.1 checkout (`KAGENT_SRC`, `./build-push.sh`), sets `IMAGE_REF`, runs `./apply.sh`, and chats with `workflow-agent`. The registry is the open point: the Platform has none, and the image name must work from inside the atelet pod (section 6). To run **their own** document: `WORKFLOW_DOCUMENT=path/to/doc.yaml ./build-push.sh` (baked, the digest changes with the document) or `DOCUMENT_FILE=doc.yaml ./apply.sh` (ConfigMap, **not run**). Offline check first: `go test ./...`.

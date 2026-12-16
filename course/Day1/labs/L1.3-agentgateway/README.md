@@ -1,38 +1,70 @@
-# L1.3 — agentgateway in front of OpenAI (the Platform's gateway)
+# L1.3 — agentgateway: one door for every model and MCP server
 
-Pins: kagent `v1.0.1` / agentgateway `v1.8.1` / fork `v1.0.1`; kind `v0.33.0` + node `v1.37.0`. Ukrainian: [README.uk.md](README.uk.md).
-
-> **Role changed.** In the Production install, agentgateway `v1.8.1` is a Platform component that ArgoCD installs from your Platform repo. **Part B** therefore becomes "verify what ArgoCD installed". The imperative `kubernetes/install.sh` on disk is the 2026-11-15 way to install it by hand; it is superseded for the Production install and kept only for the Simple-install fallback cluster. **Part A (standalone)** is unchanged and works on any machine with Docker; it is a side exercise. Egress rule for later labs: no `EgressPolicy` with `*`, and `169.254.169.254/32` is blocked.
-
-> **Update 2026-12-07.** The Platform's gateway already has one `AgentgatewayBackend` named `llm`, for the model provider chosen at bootstrap (Ollama Cloud, OpenAI, Anthropic, Google AI Studio or OpenRouter; [Platform README](../../../platform/README.md)), and the Secret `llm-secret`. Superseded in this lab: every place that says OpenAI is the only provider, the backend and Secret names in Part B (the Platform has `llm` and `llm-secret`, not `openai-secret`; the fallback `kubernetes/install.sh` still creates `openai-secret`). Read "OpenAI" as "the provider you chose". Part A (standalone) is unchanged. The rest of the text is not rewritten.
+Ukrainian: [README.uk.md](README.uk.md). Needs: [L1.1](../L1.1-kind-cluster/README.md).
 
 ## Goal
-One place that holds the provider key and receives all model traffic. Two ways to run the same idea: **standalone** (a single binary and a config file) and **Kubernetes mode** (Gateway API + `AgentgatewayBackend`).
 
-## Part A — standalone (needs only a key)
-1. `export OPENAI_API_KEY=...`
-2. Get the `v1.7.0` binary. Set `AGW_BIN` to the binary.
-3. Read [standalone/config.yaml](standalone/config.yaml): `llm.port: 4000`, one model entry with `provider: openAI` and `apiKey: $OPENAI_API_KEY`.
-4. Start: `standalone/run-gateway.sh` (see `--help`).
-5. In a second terminal: `standalone/test.sh`. The client sends **no** key.
+See where the provider key lives, what an agent holds instead, and that the gateway refuses a call without a key it issued.
 
-Expected output (inferred): one short greeting from the model. Container variant: `docker run --rm -p 4000:4000 -e OPENAI_API_KEY -v "$PWD/standalone:/cfg" cr.agentgateway.dev/agentgateway:v1.7.0 -f /cfg/config.yaml`.
+## What the Platform installed
 
-## Part B — Kubernetes mode (the Platform's gateway; needs L1.1)
-0. Production install: the gateway, Gateway, `AgentgatewayBackend` and `HTTPRoute` come from your Platform repo. Steps 1 and 3 apply on the Simple-install fallback only (step 1) or on both (step 3).
-1. Fallback cluster only: `kubernetes/install.sh`: Gateway API CRDs, Helm charts `agentgateway-crds` and `agentgateway` at `v1.7.0`, a Secret `openai-secret`, then [kubernetes/gateway.yaml](kubernetes/gateway.yaml) (Gateway + `AgentgatewayBackend` + `HTTPRoute`).
-2. `kubectl get gateway,httproute,agentgatewaybackend -n agentgateway-system`
-3. `kubernetes/test.sh` (port-forward + curl).
+One Gateway, `agentgateway-proxy` in `agentgateway-system`, stands between the agents and everything they call. It has two listeners:
+
+| Listener | Address inside the cluster | Serves |
+|---|---|---|
+| `llm` | `http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1` | the models: `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/models` |
+| `mcp` | `http://agentgateway-proxy.agentgateway-system.svc.cluster.local:8080/mcp/<name>` | the MCP servers: `kagent-tools`, `kagent-api`, `langfuse` |
+
+Two kinds of key:
+
+| Key | Where | Who holds it |
+|---|---|---|
+| the provider key | Secret `llm-secret` in `agentgateway-system` | only the gateway. It adds the key to the call it forwards |
+| a **virtual key** | Secret `agentgateway-virtual-keys` in `kagent` (the gateway's side: `virtual-keys` in `agentgateway-system`) | kagent. It opens the gateway and nothing else |
+
+Both Secrets of virtual keys are made inside the cluster by the `sso-secrets` Job. Nothing here is in Git.
+
+## Steps
+
+1. Read the objects:
+   ```bash
+   kubectl --context kind-platform get gateway,agentgatewaymodel,agentgatewaybackend,agentgatewaypolicy -n agentgateway-system
+   ```
+   - `AgentgatewayModel` `default` matches `*`: every model name no other model claims goes to the provider you chose at bootstrap.
+   - `AgentgatewayBackend` `mcp-*`: one per MCP server.
+   - `AgentgatewayPolicy` `virtual-keys`: no call without a key. `tracing`: one span per call to the OTel Collector.
+2. Read how kagent uses the gateway:
+   ```bash
+   kubectl --context kind-platform get modelconfig default-model-config -n kagent -o yaml | sed -n '/^spec:/,/^status:/p'
+   kubectl --context kind-platform get remotemcpservers -n kagent
+   ```
+   The ModelConfig has the gateway as `baseUrl` and names a virtual key (`apiKeySecret: agentgateway-virtual-keys`). It has no provider key.
+3. Call the gateway yourself:
+   ```bash
+   ./test.sh
+   ```
+   The script opens a port-forward to both listeners, calls them without a key, then calls the model listener with the virtual key `default`.
+4. Open `http://agentgateway.localhost:8080/ui/` and find the listeners and the models you just called.
+
+## Expected output
+
+```
+1. models, no key:        HTTP 401   (expect 401)
+2. MCP, no key:           HTTP 401   (expect 401)
+3. models, virtual key:   <N> model names
+4. chat, virtual key, model <your model>:
+Hello, how are you today?
+```
+
+`<N>` and the model depend on your provider.
 
 ## Checkpoint
-A `curl` without an API key returns a chat completion, through the gateway (A or B). Show the request line and the first line of the reply.
+
+The output of `./test.sh`: two `401` lines without a key, and an answer from the model with the virtual key. You never used the provider key.
 
 ## Troubleshooting
+
 | Symptom | Fix |
 |---|---|
-| 401 / "incorrect API key" | Key not exported in the gateway's shell (A) or Secret key not named `Authorization` (B) |
-| 404 | Path must be `/v1/chat/completions`; B route only matches `/v1/chat/completions` and `/v1/responses` |
-| Backend rejected: `secretRef` unknown | — |
-| Loopback / link-local destination refused | v1.7.0 breaking change for dynamic backends; use a DNS name, not 127.0.0.1 |
-| Service `agentgateway-proxy` not found | The Service name is assumed to equal the Gateway name; run `kubectl get svc -n agentgateway-system` |
-| Standalone gateway not reachable from the kind actor | Expected: it listens on your host. Use Part B for L1.4 |
+| Line 4 prints a JSON error and no sentence | The gateway let you in and passed on what the provider answered. Read the message: a wrong or missing provider key, or a model the provider does not serve. Run `bootstrap.sh` again with the right key, or without `LLM_MODEL` |
+| The lines print `000` or `curl: (7) Failed to connect` | The port-forward did not start. Ports `18480` and `18481` must be free on your machine, and `kubectl --context kind-platform get gateway agentgateway-proxy -n agentgateway-system` must show `PROGRAMMED True` |

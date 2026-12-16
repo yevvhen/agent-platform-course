@@ -12,6 +12,10 @@ Start with [PLAN.md](PLAN.md): research summary, skills review, materials review
 | 3 — Governed traffic, security, extensions | [Lecture.md](Day3/Lecture.md) · [UK](Day3/Lecture.uk.md) | [slides.html](Day3/slides.html) | [labs/](Day3/labs/README.md) |
 | 4 — Observability, evals, operations, capstone | [Lecture.md](Day4/Lecture.md) · [UK](Day4/Lecture.uk.md) | [slides.html](Day4/slides.html) | [labs/](Day4/labs/README.md) |
 
+## ADK reference
+
+[adk/](adk/README.md): ADK Go reference pages in the look of the slides (the SDK map, workflow graphs, 1.x vs 2.x, 35 architectures, the pattern catalog) and 18 runnable pattern examples in Go. Background for the ADK blocks of Days 2 to 4.
+
 ## Slides
 
 Open `DayN/slides.html` in a browser. Keys: `→` or Space reveals the next step and then moves on, `←` goes back, `N` speaker notes (Ukrainian), `R` replays an animated diagram, `F` fullscreen, `P` print to PDF (one slide per page, everything fully built). `#12` in the URL opens slide 12. Look, tokens, motion and diagram rules: [`design-system/`](design-system/README.md) (kagent.dev look); gallery: [`design-system/index.html`](design-system/index.html). Diagrams build with `diagrams/build.sh`.

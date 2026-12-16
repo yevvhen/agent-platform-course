@@ -1,6 +1,6 @@
 # L4.5 — Декларативний агент із CEL: запустити harness курсу, зламати документ, preview `workflowFrom`
 
-> Переклад з [README.md](README.md) (джерело — англійська). Необов'язкове домашнє, близько 2 год. Harness, який вона використовує, — власний harness курсу в [`course/harness/workflow-agent/`](../../../harness/workflow-agent/README.uk.md). Нотатка про прогін: `research/dry-runs/LAB-RUN-workflow-agent-2026-12-07.uk.md`. Приклад документа — `course/harness/workflow-agent/examples/llm-router.yaml` (з `dimetron/kagent@5e0ffea3`, Apache-2.0; атрибуція лежить у тій теці, тож у цій лабі копії немає). Лекція: [День 4, блок 5](../../Lecture.uk.md).
+> Переклад з [README.md](README.md) (джерело — англійська). Необов'язкове домашнє, близько 2 год. Harness, який вона використовує, — власний harness курсу в [`course/harness/workflow-agent/`](../../../harness/workflow-agent/README.uk.md). Приклад документа — `course/harness/workflow-agent/examples/llm-router.yaml` (з `dimetron/kagent@5e0ffea3`, Apache-2.0; атрибуція лежить у тій теці, тож у цій лабі копії немає). Лекція: [День 4, блок 5](../../Lecture.uk.md).
 
 **Мета.** Запустити workflow, записаний як YAML-документ `adk.declarative/v0.2` (CEL для маршрутизації, вузли `llm` для викликів моделі), на stock kagent `v1.0.1` як образ `byo`, навмисно зламати документ і побачити, що додав би шлях через controller (`workflowFrom`, preview).
 

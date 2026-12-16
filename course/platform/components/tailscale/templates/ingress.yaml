@@ -1,0 +1,21 @@
+{{- $prefix := .Values.prefix }}
+{{- range $e := .Values.expose }}
+{{- $host := printf "%s-%s" $prefix $e.name }}
+---
+# The Tailscale operator answers Ingresses of class "tailscale": it starts a proxy pod, joins it to the
+# tailnet as the device "{{ $host }}" and gets it a certificate. Needs MagicDNS and HTTPS on in the tailnet.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tailscale-{{ $e.name }}
+  namespace: {{ $e.namespace }}
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: {{ $e.service }}
+      port:
+        number: {{ $e.port }}
+  tls:
+    - hosts: [{{ $host | quote }}]
+{{- end }}

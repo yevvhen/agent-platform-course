@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Run 2026-12-07 on kind platform, macOS arm64 (see README, Part A steps 3 and 4).
-#
 # Build the BYO image and push it to a registry; print the digest-pinned reference.
 # Usage:  KAGENT_SRC=$HOME/src/kagent-v1.0.1 ./build-push.sh
-#         REGISTRY=localhost:30500 PULL_REGISTRY=<registry Service ClusterIP> KAGENT_SRC=... ./build-push.sh
+#         REGISTRY=<host:port you push to> PULL_REGISTRY=<name the atelet pulls, e.g. a Service ClusterIP> KAGENT_SRC=... ./build-push.sh
 # Needs: docker with buildx and a registry you can push to.
+#
+# Ran with a push on 2026-12-11 against a throwaway registry in the cluster (REGISTRY=localhost:30500 through a
+# port-forward, PULL_REGISTRY=<the registry Service ClusterIP>): about 4 min for linux/arm64.
 #
 # Two names for one registry (observed 2026-12-07): the Substrate atelet pulls the image itself, from inside its own
 # pod, so "localhost" there is the atelet pod, not the node. REGISTRY is the name you PUSH to (reachable from your
@@ -14,7 +15,7 @@
 set -euo pipefail
 
 : "${KAGENT_SRC:?set KAGENT_SRC to a checkout of kagent tag v1.0.1}"
-REGISTRY="${REGISTRY:-localhost:5001}"                 # where this script pushes (host side)
+: "${REGISTRY:?set REGISTRY to the registry you push to (host side); the Platform has none}"
 PULL_REGISTRY="${PULL_REGISTRY:-$REGISTRY}"            # where the atelet pulls the same image (cluster side)
 IMAGE="${IMAGE:-day2-adk-byo}"
 TAG="${TAG:-l2-3}"          # a tag is only a handle for the push; the Harness uses the digest

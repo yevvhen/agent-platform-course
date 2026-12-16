@@ -3,29 +3,16 @@
 **Course:** Enterprise Agent Platform on Kubernetes and Agent Substrate (FWDays Academy). **Mentor:** Дмитро Рашко, Platform Architect.
 **Ukrainian:** [Lecture.uk.md](Lecture.uk.md). **Deck:** [slides.html](slides.html). **Labs:** [labs/README.md](labs/README.md).
 
-> to match ADR-0001, 0008, 0010 and 0017 (ADRs override older text). Nothing here ran on a cluster. The only runs are local Go builds and tests listed in the labs. Times are Europe/Prague.
-> Evidence labels: `documented`, `observed` (read in source), `inferred`.
-> **Revised 2026-12-07:** retimed to the table below (total still 180); new block 5, ADK agent internals; the Workflows block gains an LLM node, a tool node and four patterns.
+> Not run: a full Worker (`ResourceExhausted`, request parking, 503), a Substrate-level Tag fork, a Codespace, Linux. Times are Europe/Prague.
+> Evidence labels: `documented`, `observed` (read in source, or seen in a run), `inferred`.
 
-## Update 2026-12-04 — what the first recorded run changes for Day 2
+## What the runs showed
 
-- **The Platform these labs run on now exists** as [`course/platform/`](../platform/README.md): Substrate, two CloudNativePG databases, kagent with the WorkerPool `kagent-default` and the Harnesses `kagent-default`, `codex-default`, `claude-default`, and the gateway. Namespaces: `kagent`, `ate-system`, `podcertificate-controller-system`.
-- **The Agent conditions, as seen** on a test Agent: `Accepted`, `EgressPoliciesApplied`, `ResolvedRefs`, `Compatible`, `Ready`, with the Ready message "ActorTemplate golden snapshot is ready" (19 s on a warm cluster). Use these names in L2.1.
-- **Substrate's view, as seen** with `kubectl ate` `v1.0.0`: `get actor-templates -a kagent` and `get actors -a kagent` work without a token and print a warning that you act as the shared identity `system:serviceaccount:ate-system:ate-client`. A Session's Actor is named `session-<session id>` and its template `kagent/<agent>-<revision prefix>`.
-- **Suspend is fast:** a new Session with no turn was `ACTOR_STATE_SUSPENDED` 6 seconds after creation (seen once).
-- **Open for `byo` labs (L2.3, L2.5):** the Platform has no local image registry. The book's setup uses a `kind-registry` container; the Platform repo does not create one yet.
-- **Not in the Platform yet:** Langfuse, so no trace step of Day 2 can work.
+- **An Agent has five conditions:** `Accepted`, `EgressPoliciesApplied`, `ResolvedRefs`, `Compatible`, `Ready`. `kubectl ate` works with no token (it warns that you act as the shared identity `ate-client`). A Session's Actor is `session-<id>`, and it is created suspended: `ACTOR_STATE_SUSPENDED` before the first message and again 8 s after the reply.
+- **The Platform has no image registry.** The `byo` labs use images published to `ghcr.io`, by digest.
+- **The gateway needs a virtual key.** Since 2026-12-11 it refuses a call without one (HTTP 401). An Agent gets the key by naming a ModelConfig: kagent's egress adds it outside the sandbox. Langfuse and the OTel Collector are installed; after a chat the model calls show there as the gateway's spans.
 
-## Update 2026-12-07 — ADR-0020 puts ADK in every Day
-
-ADR-0020 (accepted 2026-12-07): an audit found about 50 of 720 live minutes on ADK. Day 2 now carries two full ADK blocks. What changed (total stays 180):
-
-- **New block 5, ADK agent internals (30 min):** the Runner loop and Events, Session and State, the model call, tools, callbacks, telemetry, platform vs you own. Section 5.
-- **Block 8, ADK Workflows, grows from 25 to 30 min:** an LLM node, a tool node, four patterns by who decides the next step, "Where this goes next". Section 8.
-- **Shrunk:** compilation pipeline 20 to 15, Substrate objects 40 to 30, isolation classes plus sessions 20 to 10, harness types and the `byo` contract 25 to 15, shared vs isolated 10 to 5. Wrap-up grows from 5 to 10.
-- **Nothing was deleted.** What no longer fits live sits under a **Reading, not shown live** heading in the same section. It is pre-reading, sent before the session.
-- **Versions, once:** kagent v1.0.1's managed harness links ADK Go `v2.6.0`; the course's own ADK code (L2.3, L2.4) uses `v2.9.1` (from `v2.9.0` on 2026-12-09: builds and offline tests pass; not yet run on the Platform). A `byo` image built with `v2.9.0` (which lifts `a2a-go` to `v2.8.0`) **was observed working with the v1.0.1 controller once, on 2026-12-07**, for the Day 4 workflow harness (one run, one machine, an upgraded cluster; `research/dry-runs/LAB-RUN-workflow-agent-2026-12-07.md`); this day's own L2.3 image is still not run. Update 2026-12-07 on registries: the Platform has no registry, and the atelet pulls the image itself over plain http only for `localhost` and RFC 1918 addresses, so an image name must be a registry Service ClusterIP (`localhost:5001` and `*.svc.cluster.local` names failed); L2.3 stays build-only until the course provides one.
-- **Evidence:** every ADK Go name in sections 5 and 8 was read in the `v2.9.0` source on 2026-12-07. Lab code now exists for L2.3 Part B (function tool, guard, state: `agent.go`) and L2.4 Part B (`CLASSIFIER=llm`); both built and passed offline tests locally (`observed locally`), not on a cluster or with a real model. The MCP toolset, the refinement loop and the tool node are design only.
+ADR-0020 (accepted 2026-12-07) put ADK in every Day: Day 2 has a new block 5, ADK agent internals (25 min), and block 8, ADK Workflows (25 min: an LLM node, a tool node, four patterns); the session is 150 minutes (see Timing). Nothing was deleted: what no longer fits live sits under a **Reading, not shown live** heading in its section. Versions, once: kagent v1.0.1's managed harness links ADK Go `v2.6.0`; the course's own ADK code (L2.3, L2.4) uses `v2.9.1`. Every ADK Go name in sections 5 and 8 was read in the `v2.9.0` source.
 
 ## Stack
 
@@ -34,22 +21,21 @@ ADR-0008 (accepted 2026-11-27) fixes the GA stack. It was amended on 2026-12-07 
 | Component | Version | Note |
 |---|---|---|
 | kagent | `v1.0.1` | CRDs `api.kagent.dev/v1alpha3` (GA release, alpha API version) |
-| Substrate fork `kagent-dev/substrate` | `v1.0.0` | what kagent v1.0.1 pins (`go.mod` replace); 7 Actor states |
+| Substrate fork `kagent-dev/substrate` | `v1.0.1` | the pin; kagent v1.0.1's Go module still requires `substrate v1.0.0` in its `go.mod`; 7 Actor states |
 | agentgateway | `v1.8.1` | Day 1 and Day 3; here only as the model hop |
-| kind | `v0.33.0`, node `kindest/node:v1.37.0` | ADR-0008 amendment. **Fallback** if the first dry run fails on 1.37: kind `v0.31.0` + node `v1.35.0` (the book's validated pair). |
-| Substrate book examples | `solo-io/substrate-book-src` at commit `e655c83`, Apache-2.0 | ADR-0017. Tracks fork v1.0.0. Used through course adapters (section 3.1), never through its `setup-kind.sh` <!-- pin:evidence --> |
-| S3 store | bucket `ate-snapshots`, RustFS leading candidate | ADR-0010. One store for Substrate snapshots and Langfuse. |
-| ADK Go | the course's own ADK code (L2.3, L2.4, Day 1 L1.6) uses `v2.9.1` since 2026-12-09 (`v2.9.0` from 2026-12-07); kagent v1.0.1's managed harness links `v2.6.0` | the lock-file pin is `v2.6.0`. A `byo` image built with `v2.9.0` lifts `a2a-go` to `v2.8.0`: observed talking to the v1.0.1 controller once on 2026-12-07 (Day 4 workflow harness, not an L2.3 image). Go `>= 1.26.10` |
-| Go toolchain | `1.27.5`+ | declared by the course `go.mod` files (Go security release of 2026-12-08); kagent v1.0.1 `go/go.mod` declares `1.27.3` |
-| pi-go | `v0.4.0` | — |
+| kind | `v0.33.0`, node `kindest/node:v1.37.0` | ADR-0008 amendment. Node 1.37 ran from scratch with no feature gates; the fallback pair is kind `v0.31.0` + node `v1.35.0` |
+| S3 store | bucket `ate-snapshots`, RustFS | ADR-0010. One store for Substrate snapshots and Langfuse (its event and media files). |
+| ADK Go | the course's own ADK code (L2.3, L2.4, Day 1 L1.6) uses `v2.9.1`; kagent v1.0.1's managed harness links `v2.6.0` | the lock-file pin is `v2.6.0`. A `byo` image built with `v2.9.x` lifts `a2a-go` to `v2.8.0` and talked to the v1.0.1 controller (L2.3 on 2026-12-11). Go `>= 1.26.10` |
+| Go toolchain | `1.27.5` | declared by the course `go.mod` files (Go security release of 2026-12-08); kagent v1.0.1 `go/go.mod` declares `1.27.3` |
+| pi-go | `v0.4.8` | the lock-file pin (`harnesses.piGo`); an optional Harness of the Platform and the subject of L2.5. L2.5 ran on 2026-12-11 on `v0.4.6`: it answered chat turns; its MCP tools were not tested |
 | Workflows module (M-W) | **preview** | accepted inside the fixed Day 2; PROPOSAL-2026-11-04 is the background; ADK workflow API and `adk.declarative/v0.2` may still change |
 
 ## Outcomes
 
 After Day 2 a learner can:
 
-1. Create, resume, suspend, fork and recover **Actors** on raw Substrate with the book's deterministic agent (Book chapters 3-5): WorkerPool, ActorTemplate, golden Tag, capacity, 503 and request parking, MEMORY fidelity vs VOLUMES fidelity, Tag forks.
-2. Show the same Substrate objects under a kagent `Agent`: Agent → template + `harnessRef` → revision → ActorTemplate → golden snapshot; a kagent Session runs as one Actor.
+1. Trace a kagent `Agent` down to its **Actor** on your Platform, and say what Substrate does for an Actor: WorkerPool, ActorTemplate, Golden Tag, capacity, 503 and request parking, MEMORY fidelity vs VOLUMES fidelity, Tag forks.
+2. Show how the Substrate objects appear under a kagent `Agent`: Agent → template + `harnessRef` → revision → ActorTemplate → golden snapshot; a kagent Session runs as one Actor.
 3. Describe Substrate's model: WorkerPools, Actor states, Suspend vs Pause, snapshot fidelity, `DurableDir`, density through oversubscription, snapshots in the shared S3 store.
 4. Choose between gVisor and microVM sandbox classes and say what each means for snapshots (theory).
 5. Explain checkpoints, forks and why Sessions stay pinned to a revision.
@@ -58,34 +44,45 @@ After Day 2 a learner can:
 8. Build an ADK Go workflow graph with routing, parallel fan-out, a join, an LLM node, a tool node and a HITL step; name four patterns by who decides the next step; name the validator rules (preview).
 9. Say why the managed kagent harness does not run a graph yet, and how Shared subagents differ from the deferred Dedicated ones.
 
-## Timing (about 3 h live; labs are homework)
+## Timing (2.5 h live, Saturday 11:00 to 13:30; labs are homework)
+
+Every session is 2.5 hours (the owner's decision of 2026-12-07; the published programme is `marketing/04_program_for_platform.md`). Its blocks map onto the rows below: recap 5; theory and demo 45 (rows 2, 3, 4); break 10 at 11:50; ADK agent internals 25; harness and `byo` 25 (rows 6, 7); workflows 25; subagents 5; wrap-up 10.
 
 | # | Block | Min | Content |
 |---|---|---|---|
-| 1 | Recap, Q&A on the install, and where Day 2 starts | 10 | — |
-| 2 | Compilation pipeline | 15 (was 20) | Agent → revision → golden snapshot; Demo 1 |
-| 3 | Substrate objects: Book chapters 3-5, then the same under kagent | 30 (was 40) | WorkerPool, ActorTemplate, golden Tag; capacity, router, 503; Actor states, Suspend, MEMORY vs VOLUMES fidelity |
-| 4 | Isolation classes; sessions, checkpoints, forks | 10 (was 10+10) | gVisor vs microVM (theory); pinned revisions, VOLUMES fidelity forks |
+| 1 | Recap, Q&A on the install, and where Day 2 starts | 5 | who had trouble installing the Platform after Day 1; the Platform that is already running, stack table, what was run and what was not |
+| 2 | Compilation pipeline | 13 | Agent → revision → golden snapshot; Demo 1 |
+| 3 | Substrate objects: Actors on your Platform, then raw Substrate vs a kagent Agent | 24 | WorkerPool, ActorTemplate, golden Tag; capacity, router, 503; Actor states, Suspend, MEMORY vs VOLUMES fidelity |
+| 4 | Isolation classes; sessions, checkpoints, forks | 8 | gVisor vs microVM (theory); pinned revisions, VOLUMES fidelity forks |
 | — | Break | 10 |  |
-| 5 | **NEW: ADK agent internals** | 30 | Runner loop and Events; Session, State, session service; the model call; tools; callbacks; telemetry; Platform vs you own |
-| 6 | Harness types and the `byo` contract | 15 (was 25) | contract table, version match |
-| 7 | Custom ADK Go agent as `byo` | 15 | code walk of L2.3 |
-| 8 | ADK Workflows in Go (preview); Demo 2 | 30 (was 25) | nodes, routes, HITL, validator; LLM node and tool node; four patterns; where this goes next |
-| 9 | Shared vs Isolated subagents; why no graph on the managed harness | 5 (was 10) |  |
-| 10 | Wrap-up, checkpoint, homework, Q&A | 10 (was 5) |  |
-|  | **Total** | **180** |  |
+| 5 | **NEW: ADK agent internals** | 25 | Runner loop and Events; Session, State, session service; the model call; tools; callbacks; telemetry; Platform vs you own |
+| 6 | Harness types and the `byo` contract | 12 | contract table, version match |
+| 7 | Custom ADK Go agent as `byo` | 13 | code walk of L2.3 |
+| 8 | ADK Workflows in Go (preview); Demo 2 | 25 | nodes, routes, HITL, validator; LLM node and tool node; four patterns; where this goes next |
+| 9 | Shared vs Dedicated subagents; why no graph on the managed harness | 5 |  |
+| 10 | Wrap-up, checkpoint, homework, Q&A | 10 |  |
+|  | **Total** | **150** |  |
 
-Live ADK time: blocks 5, 7 and 8 are 75 of the 180 minutes. The Substrate blocks (2, 3, 4) are 55, with the 10-minute recap 65.
+Live ADK time: blocks 5, 7 and 8 are 63 of the 150 minutes, 75 with block 6 on harness types. The Substrate blocks (2, 3, 4) are 45.
 
 ## 1. Recap and starting state
 
-Everything is already running. Day 1 installed the whole Platform through ArgoCD from the learner's Platform repo: kind, cert-manager, kagent, Agent Substrate with gVisor, agentgateway, Keycloak, PostgreSQL (CNPG), the shared S3 store, the OTel Collector, Langfuse, agentevals and the CI runner. **Day 2 installs nothing.** It goes deeper into the Substrate and harness Layer that is already there. There is no skip-ahead path: a Day 1 failure is fixed on Day 1's checkpoints, not by a second install on Day 2 (the old `kagent install` skip-ahead is gone).
+Everything is already running. Day 1 installed the whole Platform through ArgoCD from the learner's Platform repo: kind, cert-manager, kagent, Agent Substrate with gVisor, agentgateway, Keycloak, PostgreSQL (CNPG), the shared S3 store, the OTel Collector and Langfuse (agentevals and the CI runner are not in the Platform yet). **Day 2 installs nothing new.** It goes deeper into the Substrate and harness Layer that is already there. There is no skip-ahead path: a Day 1 failure is fixed on Day 1's checkpoints, not by a second install on Day 2 (the old `kagent install` skip-ahead is gone).
+
+**Pull the latest and apply (first thing in the session).** Day 2 adds no component, but the Platform had minor updates and fixes since Day 1. In the clone of the course repository: `git pull`, then `task up` (the bootstrap runs again, pushes the tree to Gitea, and ArgoCD applies the changes). What the update brings (`course/platform/README.md`):
+
+- agentgateway stands before every model and every MCP server, and admits a caller only with a virtual key; the provider keys stay in the gateway.
+- MCP servers behind the gateway: `langfuse`, `gitea`, `argocd`; `github` when `GITHUB_TOKEN` is set.
+- Agents: `agent-builder` (creates agents from a description), the demo workflows `llm-router` and `writer-critics`, and your own agents as files in `components/agents/custom/`.
+- Optional: the Claude Harness (`ANTHROPIC_API_KEY`), the pi-go Harness (`HARNESS_PI_GO=true`), more than one model provider (one key each).
+
+Evidence: all of it ran on the mentor's cluster, from scratch on 2026-12-11 and then as changes to the same cluster. **The update of a Day 1 cluster with `task up` is not a recorded run**. Known for an updated cluster: the virtual keys appear after `sso-secrets` syncs, and the Langfuse sign-in through Keycloak does not appear, because the realm is imported once.
 
 The model of the platform for today, in one line: **kagent decides what an agent is (compilation); Substrate decides where and how it runs (Actors on Workers)**; PostgreSQL holds Session and task history; the shared S3 store (bucket `ate-snapshots`) holds the snapshots.
 
 Recorded on Kubernetes 1.37, no feature gates: kagent `v1.0.1` with fork `v1.0.0` from scratch (2026-12-04, 2026-12-06) and with fork `v1.0.1` on an upgraded cluster, not from scratch (2026-12-07). The 1.35.0 fallback was not needed. <!-- pin:evidence -->
 
-## 2. The compilation pipeline: Agent to golden snapshot (15 min)
+## 2. The compilation pipeline: Agent to golden snapshot (13 min)
 
 Three public resources, all `api.kagent.dev/v1alpha3`:
 
@@ -141,62 +138,46 @@ Points to teach:
 | | |
 |---|---|
 | Command | `cd labs/L2.1-trace-revision && AGENT=assistant NS=kagent ./trace-agent.sh` |
-| Expected | conditions `Accepted/ResolvedRefs/Compatible/Ready = True`; `desiredRevision` equal to `latestSuccessfulRevision`; `workloadImage=...@sha256:...`; Harness `kagent-default` → WorkerPool `kagent-default` → class `gvisor`, config `gvisor-default` |
+| Expected (observed 2026-12-11) | `Accepted=True (Accepted)`, `EgressPoliciesApplied=True (Applied)`, `ResolvedRefs=True (Resolved)`, `Compatible=True (Compatible)`, `Ready=True (Ready)`; `desiredRevision` equal to `latestSuccessfulRevision` (64 hex); `workloadImage=ghcr.io/kagent-dev/kagent/golang-adk@sha256:...`; Harness `kagent-default` (`kagent: {}`, no `workload`) → WorkerPool `kagent-default` → class `gvisor`, config `gvisor-default`; the Agent was Ready 20 s after the apply |
 | Timebox | 5 min including questions |
 | Fallback | no cluster: show the Mermaid above and `kubectl explain agent.status` output from a screenshot; or run L2.4 (Demo 2) first |
 
-## 3. Substrate runtime model (30 min)
+## 3. Substrate runtime model (24 min)
 
-**Live:** the 3.1 chapter table and the "adapters are not built" warning, 3.2, then the Actor states, Suspend at a task boundary and snapshot fidelity from 3.3. **Reading, not shown live:** the adapter override list and the S3 listing in 3.1, and the moving parts, WorkerPools and density in 3.3.
+**Live:** 3.1, 3.2, then the Actor states, Suspend at a task boundary and snapshot fidelity from 3.3. **Reading, not shown live:** the S3 listing in 3.1, and the moving parts, WorkerPools and density in 3.3.
 
-### 3.1 Book chapters 3-5: the Substrate objects, with a deterministic agent
+### 3.1 Actors on your Platform
 
-**Credit.** These chapters come from `solo-io/substrate-book-src` (https://github.com/solo-io/substrate-book-src), the examples that go with Christian Posta's *Agent Substrate* book. Licence: Apache-2.0. The course reuses it by reference at commit `e655c83`: learners clone it, nothing is copied into this repo. Say the credit out loud and keep the link on the slide.
+Start with what you can see on your own Platform:
 
-**How it is used.** Learners clone the book at `e655c83` and run chapters 3-5 through **course adapters** against the Substrate their Platform already runs. They **never run the book's `setup-kind.sh`**: it builds a second, imperative kind cluster, which ADR-0001 and ADR-0002 rule out. These chapters **replace lab L2.1**.
+- A kagent Session runs as **one Actor**, named `session-<id>`.
+- It is created `SUSPENDED`, with no Worker. The first message resumes it onto a Worker; after the turn it is suspended again (`ACTOR_STATE_SUSPENDED` before the first message and 8 s after the reply).
+- Its ActorTemplate is `<agent>-<revision prefix>` and it has a Golden Tag.
+- Neither is a CRD: `kubectl get actor` fails with "the server doesn't have a resource type". `kubectl ate get actors -a kagent` works with no token and warns that you act as the shared identity `ate-client`. The Worker shows `WORKER_STATE_ACTIVE`.
 
-**The agent.** The book's "Repo Workbench" is a deterministic 7-step repo-repair state machine with no LLM, so learners watch the Substrate objects, not model behaviour. Each Actor is one repository run: workflow position in process memory, a private repo in a `DurableDir`.
+**Substrate does three jobs for an Actor.**
 
-| Book chapter | Objects | What to show | Checkpoints the book's own verifier asserts (not re-run by us) |
+| Job | Objects | What happens | Evidence |
 |---|---|---|---|
-| 3: Worker, template, Actors | WorkerPool `generic-worker`, ActorTemplate `repo-workbench`, golden Tag, Actors `repo-workbench-N` | `kubectl ate create actor`, suspend, resume, durable file survives | new Actors start `SUSPENDED` with no Worker assignment; after resume state is step 0; a second Actor reuses the same Worker; suspend then resume keeps step, transcript and files; replaying a stale step returns HTTP 409 |
-| 4: capacity, router, 503, parking | Worker capacity (960 Mi in the book's lab), one 512 MiB Actor fills it | resume a second Actor; request it through the router | direct resume fails `ResourceExhausted`; the router request returns **503** after the parking budget (5 s in the book's lab, 60 s release default); a parked request succeeds once the first Actor suspends (30 s budget, test-only); deleting the Worker pod gives `CRASHED`, then `revert` and `resume` return to the last saved step |
-| 5: snapshot fidelity, Suspend, Pause, forks | ActorTemplate `preferredFidelity`, snapshot objects in bucket `ate-snapshots`, Tag `step-6-review` | MEMORY fidelity vs VOLUMES fidelity; `suspend --mode async` vs `--mode sync`; create a Tag from an Actor and fork a new Actor from it | MEMORY fidelity snapshot is 12 objects; async suspend leaves a local snapshot with the durable copy `PENDING` and survives an atelet restart; with VOLUMES fidelity the step resets to 0 but the repaired file stays (that is the `DurableDir`); an Actor forked from the Tag resumes at step 6; deleting the fork deletes its snapshot |
-
-Evidence note: the chapter text of the book is not in the repo. Chapter 3 commands are printed in the book README; chapter 4 and 5 commands are reconstructed from the verifier `tests/verify_chapters.py`. Numbers such as 960 Mi are the book lab's values on its own install and will differ on ours until an adapter run measures them.
-
-**Adapters: not built, so nothing in this table can be run today.** The ten overrides are below.
+| Start | WorkerPool, ActorTemplate, Golden Tag | a new Actor starts `SUSPENDED` and resumes from the golden snapshot, not from a cold boot | `observed` on the Platform |
+| Capacity | Worker limits, the router | a Worker is full: a resume fails `ResourceExhausted`; the router parks the request, then answers 503; suspending another Actor frees capacity | `documented` upstream, **not run in this course**. Numbers such as 960 Mi, 512 MiB and a 5 s budget are example values |
+| Fidelity | MEMORY or VOLUMES fidelity, `suspend --mode async\ | sync`, a Tag, a fork | what a snapshot keeps; a Tag names one snapshot; a fork starts a new Actor from it | `documented` upstream; the Substrate-level Tag fork was not run |
 
 #### Reading, not shown live (3.1)
 
-**Snapshots on our Platform.** Snapshots go to the shared S3 store, bucket `ate-snapshots`. The book verifier lists snapshot objects by `kubectl exec` into `deploy/rustfs`, so the Chapter 5 object check needs an adapter that lists the shared store instead. How is not decided; no command is written here.
-
-The overrides an adapter needs:
-
-1. **Context.** `lib.sh:13-14` assigns `KUBECTL_CONTEXT=kind-${KIND_CLUSTER_NAME}` unconditionally; make it an input. Drop the `startswith("kind-")` assertion in the verifier if the Learner environment context differs.
-2. **CLI and version gate.** `ensure_cli` requires a `kubectl-ate` reporting `v1.0.0` or commit `563df06...`; the Platform's CLI must satisfy it or the gate is relaxed. The webapp image needs the Linux binary.
-3. **Lock and digests.** Point `SUBSTRATE_RUNTIME_LOCK` at the course lock file or skip the exact-digest assertions.
-4. **Platform values, not adapter work.** They belong in the Platform repo's Substrate values: `atenetRouter.ingressAllowedSPIFFEIDs` must include the book webapp's SPIFFE ID, or the browser path to Actors gets no response; `atenetRouter.requestParking.budget` (the book lab uses 5 s) or stop asserting it; for Chapter 6 on Day 3, `credentialProvider.namespacePolicies`. The `ate-api-authentication` `jwtProviders` entry (audience `api.ate-system.svc`) must accept the webapp's ServiceAccount token.
-5. **Names.** Atespace and namespace `book-workbench`, WorkerPool `generic-worker`, template `repo-workbench`: change only on a collision.
-6. **Images.** The book publishes none. The course builds and pushes the agent, webapp and source-control images by digest, so no local registry or node mirror is needed.
-7. **Cluster-scoped RBAC.** The ClusterRole/Binding and the Role in `ate-system` in `platform.yaml.tmpl` belong in the Platform repo (ArgoCD), not in an imperative apply.
-8. **Chapter 4 and 5 assertions.** Make Worker count and capacity, the router ConfigMap name, the S3 listing and the `gs://ate-snapshots/atespaces/book-workbench/` prefix inputs. Do not patch the router ConfigMap (ArgoCD self-heal reverts it); treat the parking-success case as an offline or instructor variant.
-9. **Never run `verify_chapters.py` or the Worker-deleting steps on the shared Platform.** Worker loss is for a disposable Local deploy only.
-10. **Teardown** deletes the ClusterRole/Binding and the `ate-system` Role by name; it must match whatever the Platform repo created.
-
-So is CNPG against the book's `verify-full` pod-certificate database connection.
+**Snapshots on our Platform.** Snapshots go to the shared S3 store, bucket `ate-snapshots`. No command to list the snapshot objects is written here.
 
 ### 3.2 The same objects under a kagent Agent
 
-After the book's agent, repeat the pattern with an `Agent` (L2.1 part B, scripts in `labs/L2.1-trace-revision/`). A kagent `Agent` compiles to a revision, an ActorTemplate (in ate-api, not a CRD) and a golden snapshot; a **kagent Session runs as one Actor**. Three differences to say out loud:
+Compare raw Substrate with a kagent `Agent` (L2.1, scripts in `labs/L2.1-trace-revision/`). A kagent `Agent` compiles to a revision, an ActorTemplate (in ate-api, not a CRD) and a golden snapshot; a **kagent Session runs as one Actor**. Three differences to say out loud:
 
-- Same objects, other owner: the book makes the ActorTemplate by hand; kagent compiles it from `Agent` + `Harness`.
-- Fidelity: the book's template uses MEMORY fidelity; kagent templates and Sessions use VOLUMES fidelity. Running processes do not survive Suspend; `/data` does.
-- Fork: the book forks an Actor from a Substrate Tag at the Substrate layer (MEMORY fidelity resumed at step 6 in the book's verifier); kagent's Session fork works only from VOLUMES fidelity checkpoints (section 4.2).
+- Same objects, other owner: on raw Substrate you write the ActorTemplate; kagent compiles it from `Agent` + `Harness`.
+- Fidelity: raw Substrate defaults to MEMORY fidelity; kagent templates and Sessions use VOLUMES fidelity. Running processes do not survive Suspend; `/data` does.
+- Fork: on raw Substrate you fork an Actor from a Substrate Tag; kagent's Session fork works only from VOLUMES fidelity checkpoints (section 4.2).
 
 ### 3.3 Actor states, Suspend and fidelity
 
-**Actor lifecycle (fork v1.0.0, seven states):** the proto lists `RESUMING`, `RUNNING`, `SUSPENDING`, `SUSPENDED`, `CRASHED`, `DELETING`, `REVERTING`. **Suspend vs Pause** (course glossary, book terms): **Suspend** saves an Actor to a snapshot and frees its Worker; **Pause** is an operation that takes a local snapshot on the same Worker and is **not an Actor state**. The book's chapter 5 behaviour that matches "local snapshot" is `suspend --mode async` (local checkpoint now, durable copy pending). **Conflict, unresolved:** my earlier reading of fork v1.0.0 found no Pause state or RPC (the states above are the whole enum; the RPC list was not rechecked), and the book mentions Pause only in its alpha-era records (`UPGRADE.md` L48-50, `docs/validation-kagent-alpha3.md` L26, L33: local Pause snapshots recorded through `locality`), not in `docs/validation-kagent-v1.0.0.md` or `tests/verify_chapters.py`.
+**Actor lifecycle (fork v1.0.0, seven states):** the proto lists `RESUMING`, `RUNNING`, `SUSPENDING`, `SUSPENDED`, `CRASHED`, `DELETING`, `REVERTING`. **Suspend vs Pause** (course glossary terms): **Suspend** saves an Actor to a snapshot and frees its Worker; **Pause** is an operation that takes a local snapshot on the same Worker and is **not an Actor state**. The behaviour that matches "local snapshot" is `suspend --mode async` (local checkpoint now, durable copy pending). **Conflict, unresolved:** my earlier reading of fork v1.0.0 found no Pause state or RPC (the states above are the whole enum; the RPC list was not rechecked), and Pause appears only in alpha-era upstream records (local Pause snapshots recorded through `locality`), not in the v1.0.0 validation record.
 
 ```mermaid
 stateDiagram-v2
@@ -231,9 +212,9 @@ Facts about the operations:
 |---|---|---|
 | VOLUMES fidelity (`VOLUMES`) | contents of `DurableDir` volumes | cheapest; resume cold-boots containers; process memory is lost |
 | ROOTFS fidelity (`ROOTFS`) | VOLUMES + container rootfs writes since boot |  |
-| MEMORY fidelity (`MEMORY`) | ROOTFS + process tree and RAM | Substrate default; tied to the template and sandbox runtime version; the book's `repo-workbench` template uses it |
+| MEMORY fidelity (`MEMORY`) | ROOTFS + process tree and RAM | Substrate default; tied to the template and sandbox runtime version |
 
-Write "MEMORY fidelity" and "VOLUMES fidelity" on slides and in speech. Plain "memory" is reserved for the three kinds of agent memory (Session history, Agent memory, Knowledge store, see `GLOSSARY.md`). The book shows two fidelities (MEMORY and VOLUMES); `ROOTFS` is from the fork docs only.
+Write "MEMORY fidelity" and "VOLUMES fidelity" on slides and in speech. Plain "memory" is reserved for the three kinds of agent memory (Session history, Agent memory, Knowledge store, see `GLOSSARY.md`). The examples use two fidelities (MEMORY and VOLUMES); `ROOTFS` is from the fork docs only.
 
 **What kagent uses:** kagent templates and Sessions use VOLUMES fidelity snapshots for suspension. Consequence: **running processes do not survive suspend; the durable directory does.** `/data` is the `DurableDir` (session sqlite at `/data/sessions.db`, the bootstrap bundle). Design agents so that state lives on `/data` or in PostgreSQL, not in process memory. (Alpha14-era notes said "DATA snapshots"; v1.0.1 docs say VOLUMES fidelity.) Snapshot objects land in the shared S3 store, bucket `ate-snapshots`.
 
@@ -256,7 +237,7 @@ Write "MEMORY fidelity" and "VOLUMES fidelity" on slides and in speech. Plain "m
 
 **Density and oversubscription.** Capacity is workers × per-worker limits, not Actors. `kubectl ate get workers` shows `ACTORS allocated/capacity`, CPU millicores and memory per worker. The compiler resolves `runtimeDefaults.cpu` and `.memory` (default 1 CPU, 1 GiB, both required by Substrate) into each revision. Oversubscription works because most Actors are suspended; a burst of simultaneously active Actors is where it breaks, and `request parking` holds requests while an Actor resumes.
 
-## 4. Isolation classes, then sessions, checkpoints and forks (10 min)
+## 4. Isolation classes, then sessions, checkpoints and forks (8 min)
 
 ### 4.1 Isolation classes: gVisor vs microVM (theory)
 
@@ -273,7 +254,7 @@ Source: fork `docs/reference/sandbox-classes.md`, `docs/concepts/architecture.md
 
 ### 4.2 Sessions, checkpoints and forks
 
-The Substrate Tag fork you saw in Book chapter 5 is the layer underneath; a checkpoint is kagent's name for a Tag plus Session metadata.
+The Substrate Tag fork (3.1) is the layer underneath; a checkpoint is kagent's name for a Tag plus Session metadata.
 
 - A **Session** is PostgreSQL state: it pins **one prepared revision** and names one Actor. It is not a Kubernetes resource. `Session.id` equals the public A2A context ID.
 - Edit an Agent or AgentTemplate and a **new** revision is prepared; existing Sessions keep their pinned revision; new Sessions use the latest successful one. This is what L2.2 shows.
@@ -297,17 +278,19 @@ flowchart TD
 
 #### Reading, not shown live (4)
 
-**Further reading, cite only.** Michael Levan's `Agentic-AI-The-Hard-Way` (https://github.com/AdminTurnedDevOps/Agentic-AI-The-Hard-Way, folder `isolated-agent-substrate/`) has labs on topics the book lacks: `microvm.md` (gVisor vs micro-VM), `multiplexing.md` and `worker-packing.md` (more Actors than Pods), `cost-comparison.md` (Deployment per agent vs Actor per agent). The repo has **no licence**, so the course links to it and copies nothing. The author says the labs were checked against source and **not run end to end**; we have not run them either. `multiplexing.md` puts an API key as a literal env value in templates: do not copy that pattern. Notes: `research/notes/LEVAN-HARD-WAY-DEEP-DIVE-2026-11-27.md`.
+**Further reading, cite only.** Michael Levan's `Agentic-AI-The-Hard-Way` (https://github.com/AdminTurnedDevOps/Agentic-AI-The-Hard-Way, folder `isolated-agent-substrate/`) has labs on topics the Substrate examples lack: `microvm.md` (gVisor vs micro-VM), `multiplexing.md` and `worker-packing.md` (more Actors than Pods), `cost-comparison.md` (Deployment per agent vs Actor per agent). The repo has **no licence**, so the course links to it and copies nothing. The author says the labs were checked against source and **not run end to end**; we have not run them either. `multiplexing.md` puts an API key as a literal env value in templates: do not copy that pattern. Notes: `research/notes/LEVAN-HARD-WAY-DEEP-DIVE-2026-11-27.md`.
+
+**Credit.** The Actor lifecycle example (create, resume, suspend, fork) and the example capacity numbers follow the examples of Christian Posta's *Agent Substrate* book, https://github.com/solo-io/substrate-book-src (Apache-2.0, commit `e655c83`). The course links to it and copies nothing.
 
 Note: the alpha14 demo README said upstream docs contradicted each other about forks.
 
-## 5. ADK agent internals: one turn of an ADK Go agent (30 min)
+## 5. ADK agent internals: one turn of an ADK Go agent (25 min)
 
-**Version and evidence.** The course's own ADK Go code (the L2.3 and L2.4 labs) uses ADK Go `v2.9.0`, the newest tag; the managed `kagent` harness of kagent v1.0.1 links `v2.6.0`. Every package, type and field named below was read in the `v2.9.0` tag of `google/adk-go` on 2026-12-07; paths are relative to that tree, and line numbers are left out because they moved between `v2.6.0` and `v2.9.0`. What `v2.7+` changed that touches this section: Go `>= 1.26.10`; spans follow the OpenTelemetry GenAI semantic conventions v2 by default (`ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=otel_semconv_1_36` restores the old schema); one run is capped at 500 model calls (`RunConfig.MaxLLMCalls`, env `ADK_MAX_LLM_CALLS`). Code blocks are sketches and were not compiled. The explanations are adapted from the mentor's own course (Sources) and rewritten in English; each name was re-checked against `v2.9.0`.
+**Version and evidence.** The course's own ADK Go code (the L2.3 and L2.4 labs) uses ADK Go `v2.9.1`; the managed `kagent` harness of kagent v1.0.1 links `v2.6.0`. Every package, type and field named below was read in the `v2.9.0` tag of `google/adk-go` on 2026-12-07; paths are relative to that tree, and line numbers are left out because they moved between `v2.6.0` and `v2.9.0`. What `v2.7+` changed that touches this section: Go `>= 1.26.10`; spans follow the OpenTelemetry GenAI semantic conventions v2 by default (`ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=otel_semconv_1_36` restores the old schema); one run is capped at 500 model calls (`RunConfig.MaxLLMCalls`, env `ADK_MAX_LLM_CALLS`). The API names here were read in source. The L2.3 and L2.4 labs, which use the same calls (runner, function tool, before-tool guard, session service, LLM node), ran on the Platform on 2026-12-11; the code blocks in this section are separate sketches. Code blocks are sketches and were not compiled. The explanations are adapted from the mentor's own course (Sources) and rewritten in English; each name was re-checked against `v2.9.0`.
 
 **Why here.** Block 7 calls the loop "yours" in the `byo` contract. This block says what that loop does in one turn, so the L2.3 code, the L2.4 graph and Day 3's guards all read against one picture.
 
-### 5.1 The Runner loop and Events (6 min)
+### 5.1 The Runner loop and Events (5 min)
 
 ```mermaid
 sequenceDiagram
@@ -357,7 +340,7 @@ Points to teach:
 - **The A2A executor is a caller of `Run`.** `adka2a` maps the A2A context ID to the ADK session ID and uses `A2A_USER_<contextID>` as the user ID unless the call carries an authenticated user name.
 - In v2.9.0 an `llmagent` root runs through the node runtime (`runner/run_node.go`), and a root `llmagent` must be in chat mode.
 
-### 5.2 Session, State and the session service (6 min)
+### 5.2 Session, State and the session service (5 min)
 
 `session.Session` has `ID()`, `AppName()`, `UserID()`, `State()`, `Events()` and `LastUpdateTime()`: an event log plus a State for one conversation (`session/session.go`). State keys have a **scope by prefix**:
 
@@ -392,10 +375,10 @@ Two different "sessions". The **ADK Session** is events plus State in the Actor'
 
 - `model.LLM` is two methods: `Name()` and `GenerateContent(ctx, *LLMRequest, stream bool) iter.Seq2[*LLMResponse, error]` (`model/llm.go`). `LLMRequest` has `Model`, `Contents`, `Config`, `Tools`. The provider is behind that interface, so swapping it changes nothing above it.
 - `openaimodel.NewModel(ctx, modelName, &openaimodel.ClientConfig{BaseURL: ..., API: openaimodel.APIChatCompletions})` (`model/openaimodel/openaimodel.go`). Empty `APIKey` and `BaseURL` fall back to `OPENAI_API_KEY` and `OPENAI_BASE_URL`. The zero value of `API` is the Responses API; `APIChatCompletions` is for compatible endpoints.
-- **In the course:** `BaseURL` is agentgateway (a literal in `Harness.spec.env`), and the process holds no `APIKey`: the gateway injects the provider key (Day 1 route; L2.3). That no key is sent when none is set is `inferred`; read it off the first run. The key never enters the Actor, a snapshot or the S3 store.
+- **In the course:** `BaseURL` is agentgateway (a literal in `Harness.spec.env`), and the process holds no `APIKey`: the process holds no provider key. The gateway holds it, and the gateway's virtual key is added by kagent's egress for an Agent that names a ModelConfig (observed 2026-12-11: without it, HTTP 401). Neither key enters the Actor, a snapshot or the S3 store.
 - The flow builds the `LLMRequest` from the instruction, the Session's events and the tool declarations. The before/after model callbacks (5.5) wrap exactly this call.
 
-### 5.4 Tools, and how a tool call becomes events (6 min)
+### 5.4 Tools, and how a tool call becomes events (5 min)
 
 `tool.Tool` is `Name()`, `Description()`, `IsLongRunning()`; a `tool.Toolset` returns tools for a context (`tool/tool.go`). Three kinds you use today:
 
@@ -413,7 +396,7 @@ Two different "sessions". The **ADK Session** is events plus State in the Actor'
 4. The results are merged into **one function-response event**; state changes made through the tool's context ride in its `Actions.StateDelta`.
 5. The flow calls the model again. It now sees the call and the response in the history.
 
-### 5.5 Callbacks are where guards go (5 min)
+### 5.5 Callbacks are where guards go (4 min)
 
 All are fields of `llmagent.Config` (`agent/llmagent/llmagent.go`); every callback receives `agent.Context`:
 
@@ -446,9 +429,9 @@ BeforeToolCallbacks: []llmagent.BeforeToolCallback{
 - From `v2.7` the span schema follows the GenAI semantic conventions v2 by default; `ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=otel_semconv_1_36` restores the old one.
 - Message content is off by default: kagent sets ADK's capture variable to `disabled` unless the runtime config asks for span capture (`go/adk/pkg/telemetry/tracing.go:20-25`).
 - The L2.3 `main.go` as written calls neither: its spans are created and dropped.
-- Where the spans land (OTel Collector, Langfuse) is Day 4. They are not in the Platform yet.
+- Where the spans land: the Platform's OTel Collector sends them to Langfuse (`http://langfuse.localhost:8080`), both installed on Day 1. In the L2.3 run of 2026-12-07 Langfuse showed the gateway's spans for each model call (`POST /v1/chat/completions`) and no `invoke_agent`, `generate_content` or `execute_tool` span from the `byo` image. Reading and scoring traces is Day 4.
 
-### 5.7 What the Platform gives, and what you own (2 min)
+### 5.7 What the Platform gives, and what you own (1 min)
 
 For a `byo` ADK agent:
 
@@ -464,7 +447,7 @@ For a `byo` ADK agent:
 
 The managed `kagent` harness does the same assembly for you from `ADKConfig` (`go/adk/cmd/main.go`, `go/adk/pkg/runner/adapter.go`: `CreateRunnerConfig`). `byo` is that assembly in your hands.
 
-## 6. Harness types and the `byo` contract (15 min)
+## 6. Harness types and the `byo` contract (12 min)
 
 | Type | Runtime | Config the compiler emits | Notes |
 |---|---|---|---|
@@ -473,7 +456,7 @@ The managed `kagent` harness does the same assembly for you from `ADKConfig` (`g
 | `claude` | Claude runtime | Anthropic/Bedrock/Vertex model, MCP, skills |  |
 | `byo` | **your image** | optional `ADKConfig` | the contract below |
 
-Defaults created by `kagent install`: Harnesses `kagent-default`, `codex-default`, `claude-default`, one WorkerPool, `default-model-config`.
+Defaults created by the kagent chart: Harnesses `kagent-default`, `codex-default`, `claude-default`, one WorkerPool, `default-model-config`.
 
 **The `byo` contract**:
 
@@ -494,13 +477,15 @@ What you own: the loop. What the platform gives: placement, sandboxing, snapshot
 
 Walk `labs/L2.3-byo-harness-adk-go/main.go`; four numbered jobs: (1) bootstrap; (2) your loop: `llmagent` + `openaimodel` pointed at the gateway; (3) sessions: sqlite on `/data` when `session_db_url` is set, otherwise in memory; (4) `app.New` with an `adka2a` executor.
 
-Rules of the road: model calls go through agentgateway (the agent holds no key; env values are literals only), the image is digest-pinned, `docker buildx imagetools inspect` gives the digest, `localhost:5001` is the kind registry, and the build compiles against a checkout of kagent `v1.0.1` through a `replace` directive (no Go module tag exists for `./go`).
+Rules of the road: model calls go through agentgateway (the agent holds no key; env values are literals only), the image is digest-pinned, `docker buildx imagetools inspect` gives the digest, the lab uses the published image by digest (the Platform has no registry), the Agent names a ModelConfig so that the egress adds the gateway's virtual key, and the build compiles against a checkout of kagent `v1.0.1` through a `replace` directive (no Go module tag exists for `./go`). What the run of 2026-12-11 showed for L2.3: the ADK executor with kagent's TaskStore, suspend and resume, a durable session and gateway egress for a BYO image all worked. HITL continuations were not run.
 
-**Session store, as read in source.** The compiler sets `session_db_url` to `sqlite+aiosqlite:////data/sessions.db` for `byo` Harnesses too (the `byo` compiler calls the same `Build`, `go/core/internal/translator/byo/compiler.go:36`). The lab's `main.go` opens it with `session.NewService` (`go/adk/pkg/session/local.go:71`). The lab's `main.go` also does not call kagent's `telemetry.Init` (section 5.6), so ADK spans are created and dropped.
+**Session store, as read in source.** The compiler sets `session_db_url` to `sqlite+aiosqlite:////data/sessions.db` for `byo` Harnesses too (the `byo` compiler calls the same `Build`, `go/core/internal/translator/byo/compiler.go:36`). The lab's `main.go` opens it with `session.NewService` (`go/adk/pkg/session/local.go:71`). The store survived a suspend, and the ADK executor and kagent's TaskStore agreed (L2.3 on 2026-12-11). The lab's `main.go` also does not call kagent's `telemetry.Init` (section 5.6), so ADK spans are created and dropped.
 
-## 8. ADK Go workflows (proposed module M-W) (30 min)
+pi-go (L2.5) is the same contract with a loop somebody else wrote. On v1.0.1 it reached Ready and answered once it was given the task store address, the model route (`PI_MODEL`, `PI_BASE_URL`) and an EgressPolicy for the gateway and the controller (the pin is `v0.4.8` since 2026-12-15, not run). Whether a `byo` runtime receives the MCP tools of its template was not tested.
 
-Timing inside the block: nodes, routes, HITL and validator 10 min; 8.1 LLM node and tool node 6; 8.2 four patterns 5; "not yet multi-agent" 2; Demo 2 5; 8.3 where this goes next 2.
+## 8. ADK Go workflows (proposed module M-W) (25 min)
+
+Timing inside the block: nodes, routes, HITL and validator 8 min; 8.1 LLM node and tool node 5; 8.2 four patterns 4; "not yet multi-agent" 2; Demo 2 5; 8.3 where this goes next 1.
 
 The `google.golang.org/adk/v2/workflow` package runs a **graph** of nodes:
 
@@ -544,7 +529,7 @@ flowchart LR
 | — | no: review rule |
 | Conditional routing **into** a join: the barrier waits for a branch that never fires; run can look successful with the downstream skipped | no: review rule |
 
-### 8.1 An LLM node and a tool node (6 min)
+### 8.1 An LLM node and a tool node (5 min)
 
 L2.4 Part A has only Go function nodes. Two more node kinds make the graph useful, both from `workflow/` in v2.9.0:
 
@@ -568,7 +553,7 @@ lookupNode, _ := workflow.NewNamedToolNode("lookup_invoice", lookup, workflow.No
 
 *Sketch, not compiled. The LLM node exists in L2.4 Part B (`CLASSIFIER=llm`); the tool node is design.*
 
-### 8.2 Who decides the next step: four patterns (5 min)
+### 8.2 Who decides the next step: four patterns (4 min)
 
 A graph is a way to say who decides what happens next. Read the ladder top to bottom: each rung hands one more decision away from your code.
 
@@ -594,17 +579,17 @@ The refinement loop is the one with a cost risk. ADK's own `loopagent.Config.Max
 | Timebox | 5 min |
 | Fallback | no network or no Go: show the transcript above from this file and the four test names in `main_test.go` |
 
-### 8.3 Where this goes next (2 min)
+### 8.3 Where this goes next (1 min)
 
 - **Day 3:** a workflow whose tool node calls an MCP server through agentgateway with the caller's identity, a guard callback, and a human approval step.
 - **Day 4:** the same graph as a YAML document (`adk.declarative/v0.2`) with CEL for routing and guards, baked into a `byo` image, then a loop that scores traces in Langfuse and proposes a better prompt through a pull request. The loop is a design until a recorded run.
-- The Go API in this section stays the reference: the YAML compiles to the same graph.
+- The Day 4 workflow harness ran on the Platform (2026-12-07, 2026-12-10 and 2026-12-11); the Day 3 workflow and the scoring loop have not run. The Go API in this section stays the reference: the YAML compiles to the same graph.
 
-## 9. Shared vs Isolated subagents, and why the managed harness has no graph (5 min)
+## 9. Shared vs Dedicated subagents, and why the managed harness has no graph (5 min)
 
 Kagent has two distinct subagent mechanisms:
 
-|  | Shared (works) | Dedicated / Isolated (deferred) |
+|  | Shared (works) | Dedicated (deferred) |
 |---|---|---|
 | Binding | `AgentTemplate.spec.tools[].subAgent.templateRef` | `agentRef` — commented out in source, absent from the served API |
 | Runtime | compiled into **one** runtime under the parent's Harness; native in-process subagent | separate Agent with its own Harness and Session, over A2A |
@@ -625,28 +610,28 @@ Learners answer in chat, one line each:
 
 1. Which object holds `latestSuccessfulRevision`, and what keeps a Session on an old revision?
 2. Why does an Actor lose process memory on suspend but not `/data`? Name the fidelity.
-3. In Book chapter 4, why does the second Actor get a 503, and what frees the parked request?
+3. A Worker is full: why a 503, and what frees the parked request?
 4. Name two parts of the `byo` contract that the CRD enforces and two it does not.
 5. Which validator error stops a fan-in without a join?
 6. Why can't the managed kagent harness run your graph?
 7. What ends the loop inside one turn of an ADK agent, and which event carries a tool's result?
 8. Where does a guard on a tool call go, and why is it not authorization?
 
-Labs before Day 3: L2.1 (Book chapters 3-5 through adapters, then the kagent trace) → L2.2 → L2.3 (needs a registry; Part B is a design) → L2.4 (workflows, preview, local; Part B is a design); L2.5 is optional. The adapters for L2.1 do not exist yet.
+Labs before Day 3: L2.1 (trace an Agent down to its Actor) → L2.2 → L2.3 (published image by digest) → L2.4 (workflows, preview; Part A offline, Part B the LLM node through the gateway) → L2.5 (optional). All five ran on the Platform on 2026-12-11; the refinement loop, the tool node and the MCP toolset are design.
 
 ## Caveats
 
-- **Pin:** ADR-0008 (accepted) fixes kagent `v1.0.1`, fork `v1.0.1`, agentgateway `v1.8.1`, kind `v0.33.0` + node `v1.37.0`. On 1.37 the Day 1 install ran from scratch with fork `v1.0.0` (2026-12-04, 2026-12-06) and after an upgrade with fork `v1.0.1` (2026-12-07); no Day 2 lab has run. <!-- pin:evidence -->
-- Book numbers (960 Mi, 5 s budget) are the book's lab values.
+- **Run state:** the Day 2 labs ran once, on one machine (macOS arm64, kind), on 2026-12-11. Not run: a Codespace, Linux, `amd64`.
+- **Capacity and Tag forks:** the full-Worker case (`ResourceExhausted`, parking, 503) and a Substrate-level Tag fork are documented upstream and were not run here. Numbers such as 960 Mi and a 5 s budget are example values.
 - **Pause:** glossary term vs earlier "no Pause at v1.0.0" reading: unresolved.
 - **Levan's repos:** no licence; cited only.
-- **ADK Go version:** the managed harness of kagent v1.0.1 links `v2.6.0`; the course's own ADK code uses `v2.9.1` (`v2.9.0` until 2026-12-09); the pairing at run time was `observed` once on 2026-12-07 for the Day 4 workflow harness (not for an L2.3 image).
+- **ADK Go version:** the managed harness of kagent v1.0.1 links `v2.6.0`; the course's own ADK code uses `v2.9.1`.
 - **API stability:** all kagent CRDs are `v1alpha3` even in a GA release.
 - **Substrate numbers** (density, resume latency) are the project's claims, not measurements.
-- **ADK internals (section 5)** and **LLM and tool nodes (section 8)** are read from `v2.9.0` source, not run. The code sketches were not compiled. Whether an OpenAI-compatible client sends no key when none is set is `inferred`.
-- **L2.3 and L2.4 Part B:** the function tool, guard, state write and LLM node are code with offline tests; the MCP toolset, refinement loop and tool node are design. Nothing ran on a cluster.
+- **ADK sketches:** the ADK code sketches in sections 5 and 8 were not compiled; the names were read in `v2.9.0` source.
+- **L2.3 and L2.4 Part B:** the function tool, guard, state write and LLM node are code and ran; the MCP toolset, refinement loop and tool node are design.
 - **M-W workflows** is a preview; `adk.declarative/v0.2` is a local design, not upstream.
-- Disk space: building images and Go modules needs several GB free; the authoring host ran at 100% disk, which limited local builds.
+- Disk space: building images and Go modules needs several GB free.
 
 ## Sources
 

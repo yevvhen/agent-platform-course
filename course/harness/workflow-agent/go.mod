@@ -1,4 +1,3 @@
-// UNTESTED on the Platform. Built locally 2026-12-07 against kagent v1.0.1 and ADK Go v2.9.0.
 module example.invalid/course/workflow-agent
 
 go 1.27.5

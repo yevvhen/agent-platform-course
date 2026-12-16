@@ -12,6 +12,10 @@
 | 3 — Керований трафік, безпека, розширення | [Lecture.uk.md](Day3/Lecture.uk.md) · [EN](Day3/Lecture.md) | [slides.html](Day3/slides.html) | [labs/](Day3/labs/README.uk.md) |
 | 4 — Спостережуваність, evals, експлуатація, capstone | [Lecture.uk.md](Day4/Lecture.uk.md) · [EN](Day4/Lecture.md) | [slides.html](Day4/slides.html) | [labs/](Day4/labs/README.uk.md) |
 
+## ADK reference
+
+[adk/](adk/README.uk.md): довідкові сторінки ADK Go у вигляді слайдів курсу (карта SDK, графи workflow, 1.x проти 2.x, 35 архітектур, каталог патернів) і 18 запускних прикладів патернів на Go. Довідка до блоків ADK у Днях 2-4.
+
 ## Слайди
 
 Відкрийте `DayN/slides.html` у браузері. Клавіші: `→` або пробіл відкриває наступний крок, а потім гортає далі, `←` — назад, `N` — нотатки спікера (українською), `R` — повторити анімовану діаграму, `F` — повний екран, `P` — друк у PDF (один слайд на сторінку, усе вже побудоване). `#12` в URL відкриває слайд 12. Стиль, токени, рух і правила діаграм: [`design-system/`](design-system/README.uk.md) (стиль kagent.dev); галерея: [`design-system/index.html`](design-system/index.html). Діаграми збирає `diagrams/build.sh`.

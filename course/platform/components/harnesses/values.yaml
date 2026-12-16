@@ -1,0 +1,26 @@
+# Set by the app-of-apps from platform-lock.json (harnesses.piGo).
+piGo:
+  enabled: false
+  # Substrate needs a digest-pinned image: a tag is refused.
+  image: ""
+  # The Platform's snapshot store is RustFS, bucket ate-snapshots (the substrate chart); one prefix per Harness.
+  snapshotLocation: s3://ate-snapshots/pi-go/
+  workerPool: kagent-default
+  modelConfig: default-model-config
+  # kagent's task store (the controller, gRPC). pi-go writes every task there so the gateway finds it.
+  taskStoreAddress: http://kagent-controller.kagent.svc.cluster.local:8083
+  # The default provider's model name, set by the app-of-apps; and the model route on agentgateway.
+  model: ""
+  modelBaseUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
+# Set by the app-of-apps from apps/values.yaml (harnesses.claude).
+claude:
+  enabled: false
+  model: claude-haiku-5-5
+  # The Anthropic API as the gateway serves it: the Claude runtime adds /v1/messages itself.
+  baseUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local
+# Set by the app-of-apps from apps/values.yaml (githubMcp): gives the Platform's own agents the tool.
+# The server itself is in components/agentgateway.
+githubMcp:
+  enabled: false
+# kagent's copy of the gateway's virtual keys (made by the sso-secrets Job).
+virtualKeysSecret: agentgateway-virtual-keys

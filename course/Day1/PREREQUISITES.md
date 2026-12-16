@@ -82,6 +82,8 @@ The learner repository has a dev container (`.devcontainer/`). A GitHub Codespac
 
 A Codespace stops when it is idle. When it starts again, the kind cluster is started again too; give it a few minutes. A 4-core Codespace uses the free personal quota of GitHub Codespaces (120 core-hours) in about 30 hours a month; stop it when you are done (**Codespaces → Stop**).
 
+If a pod in the Codespace does not start and its event says `permission denied` (for example `exec: "/usr/bin/tini": stat /usr/bin/tini: permission denied` in the namespace `argocd`, where the Secret `argocd-redis` is then missing too), Docker's disk in the Codespace carries a default ACL that takes the execute bit from unpacked images, so only containers that run as root can start. `task up` repairs this before it creates the cluster (`course/platform/bootstrap/docker-host-fix.sh`). For a cluster made before 14 December 2026: `git pull`, then `task docker-host-fix`; the failing pods start at their next restart. If some still fail, `task down` and `task up`.
+
 ## What you do **not** need to install
 
 ArgoCD, Keycloak, Gitea, CloudNativePG, Agent Substrate, kagent and agentgateway are installed **by the Platform** on Day 1. Do not install any of them by hand.

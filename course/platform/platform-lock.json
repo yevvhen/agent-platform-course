@@ -34,14 +34,26 @@
     "certManager":     { "repo": "quay.io/jetstack/charts",           "chart": "cert-manager",      "version": "v1.21.3" },
     "clickhouseOperator": { "repo": "ghcr.io/clickhouse",             "chart": "clickhouse-operator-helm", "version": "0.0.8" },
     "langfuse":        { "repo": "https://langfuse.github.io/langfuse-k8s", "chart": "langfuse",    "version": "2.3.2",  "appVersion": "4.88.0" },
-    "otelCollector":   { "repo": "https://open-telemetry.github.io/opentelemetry-helm-charts", "chart": "opentelemetry-collector", "version": "0.184.3", "appVersion": "0.166.0" }
+    "otelCollector":   { "repo": "https://open-telemetry.github.io/opentelemetry-helm-charts", "chart": "opentelemetry-collector", "version": "0.184.3", "appVersion": "0.166.0" },
+    "tailscaleOperator": { "repo": "https://pkgs.tailscale.com/helmcharts", "chart": "tailscale-operator", "version": "1.106.4", "appVersion": "v1.106.4" },
+    "phoenix":         { "repo": "registry-1.docker.io/arizephoenix", "chart": "phoenix-helm",      "version": "15.0.0", "appVersion": "23.0.0", "ociDigest": "sha256:cc9f23e1c8630c5075937fe628afc20b162fcb913fb564fbbe534876d9eb37ac" },
+    "tempo":           { "repo": "https://grafana-community.github.io/helm-charts", "chart": "tempo", "version": "3.2.2", "appVersion": "3.1.2" }
   },
   "images": {
     "workerGvisor": "ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1",
     "tools": "alpine/k8s:1.37.3",
     "postgres": "ghcr.io/cloudnative-pg/postgresql:18.1",
     "gitea": "docker.gitea.com/gitea:28.4.0-rootless",
-    "oauth2Proxy": "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6"
+    "oauth2Proxy": "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6",
+    "giteaMcp": "ghcr.io/dimetron/agent-platform-course/gitea-mcp@sha256:cd1df8fe571fd853afae84018370d22caa6c956749117b4a5dd0a809ea6df51f",
+    "argocdMcp": "ghcr.io/dimetron/agent-platform-course/argocd-mcp@sha256:0215a5b8fd3377a7a0bd70c80c94d5ca7964c2147ebebe187dc6fab2042cdeae"
+  },
+  "harnesses": {
+    "workflowAgent": {
+      "source": "course/harness/workflow-agent (built by the learner repo workflow byo-images)",
+      "image": "ghcr.io/dimetron/agent-platform-course/workflow-agent@sha256:4a985bbf3c87af1a7689bd84990ed56a86a8216726ed865906a9526091567dfc"
+    },
+    "piGo": { "version": "v0.4.8", "source": "https://github.com/dimetron/pi-go/releases/download/v0.4.8/kagent-manifests.yaml", "sourceSha256": "4d8eb472b73e71d8e0f21a6d9f6e7918fa605c6eeac0197481f88e1da3c36cc8", "image": "ghcr.io/dimetron/pi-go-kagent@sha256:54e85ebaa6a7fd2a63e40be2c77f3f5434e602c15f834fd2c33b6884ca0bf5e0" }
   },
   "gatewayApi": { "version": "v1.7.0" },
   "metricsServer": { "repo": "https://github.com/kagent-dev/kagent.git", "path": "contrib/addons", "file": "metrics-server.yaml", "revision": "v1.0.1", "image": "registry.k8s.io/metrics-server/metrics-server:v0.7.2" },

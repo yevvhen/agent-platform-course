@@ -1,5 +1,5 @@
 # The ADK Go agent from main.go as a byo Harness plus an Agent that uses it.
-# observed in kagent v1.0.1 go/api/v1alpha3 (harness_types.go, runtime_types.go, agent_types.go):
+# From kagent v1.0.1 go/api/v1alpha3 (harness_types.go, runtime_types.go, agent_types.go):
 #   - byo needs BOTH workload.image (sha256 digest) and workload.command (CEL rules)
 #   - Harness env entries are literal name/value only; there is no secret-backed env
 #   - Harness has no status; readiness and the pinned image are reported on the Agent
@@ -23,7 +23,7 @@ spec:
       value: REPLACE_MODEL_NAME
   substrate:
     workerPoolRef:
-      name: kagent-default         # the WorkerPool kagent install creates (helm: substrateWorkerPool.name)
+      name: kagent-default         # the WorkerPool the Platform's kagent chart creates (helm: substrateWorkerPool.name)
     snapshotPolicy:
       location: s3://ate-snapshots/kagent/   # chart default for harnesses.snapshotLocation
 ---
@@ -35,6 +35,11 @@ spec:
   template:
     inline:
       description: Day 2 custom ADK Go agent (byo harness)
+      # The image builds its own model client (OPENAI_BASE_URL), so this ModelConfig does not choose the model.
+      # It is named so that kagent's egress adds the gateway's virtual key to the model call, outside the
+      # sandbox. Without it the gateway answers 401 "no API Key found" (observed 2026-12-11).
+      modelConfig:
+        name: default-model-config
       systemPrompt: |
         You are a concise assistant. Answer in two sentences or fewer.
   harnessRef:

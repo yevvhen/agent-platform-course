@@ -1,8 +1,19 @@
-# Wave 6: kagent and agentgateway. Wave 7: the model route, the agentgateway UI and the way in from the browser.
+# Wave 6: kagent and agentgateway. Wave 7: the model route, the agentgateway UI, the way in from the browser
+# and the extra Harnesses.
 {{- $issuer := printf "http://keycloak.localhost:%v/realms/%s" .Values.access.hostPort .Values.access.realm }}
 {{- $llm := index .Values.model.providers .Values.model.provider | default dict }}
 {{- if not $llm }}{{ fail (printf "model.provider %q is not one of %v" .Values.model.provider (keys .Values.model.providers | sortAlpha)) }}{{ end }}
 {{- $modelName := .Values.model.name | default $llm.model }}
+{{- /* The extra providers: every enabled entry of model.extra that is a known provider and not the default one. */}}
+{{- $extras := list }}
+{{- range $name := keys .Values.model.extra | sortAlpha }}
+{{- $cfg := index $.Values.model.extra $name }}
+{{- if and $cfg.enabled (ne $name $.Values.model.provider) }}
+{{- $def := index $.Values.model.providers $name }}
+{{- if not $def }}{{ fail (printf "model.extra.%s is not one of %v" $name (keys $.Values.model.providers | sortAlpha)) }}{{ end }}
+{{- $extras = append $extras (merge (dict "name" $name "model" ($cfg.name | default $def.model) "secretName" (printf "%s-%s" $.Values.model.secretName $name)) $def) }}
+{{- end }}
+{{- end }}
 {{- $otlp := "http://otel-opentelemetry-collector.observability.svc.cluster.local:4317" }}
 {{- $issuerSvc := printf "http://keycloak-service.keycloak.svc:8080/realms/%s" .Values.access.realm }}
 apiVersion: argoproj.io/v1alpha1
@@ -41,6 +52,11 @@ spec:
               enabled: false
         harnesses:
           enabled: true
+        # The UI is static files behind a small server: it used 3Mi (2026-12-12); the chart asks for 256Mi.
+        ui:
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { cpu: 1000m, memory: 1Gi }
         # The built-in tool server: its chart default turns tracing off and points at host.docker.internal,
         # which goes nowhere inside kind. Send its spans to the same collector.
         kagent-tools:
@@ -51,16 +67,17 @@ spec:
                 otlp: { endpoint: {{ $otlp | quote }}, insecure: true }
         substrateWorkerPool:
           create: true
+          replicas: {{ .Values.workerPool.replicas }}
           workerImage: {{ .Values.images.workerGvisor }}
-        # The default ModelConfig calls the Platform's gateway. The gateway holds the provider key,
-        # so the ModelConfig names no Secret.
+        # The default ModelConfig calls the Platform's gateway. The gateway holds the provider key; the
+        # Secret named here holds a virtual key of the gateway (made by the sso-secrets Job, wave 1).
         providers:
           default: openAI
           openAI:
             provider: OpenAI
             model: {{ $modelName | quote }}
-            apiKeySecretRef: ""
-            apiKeySecretKey: ""
+            apiKeySecretRef: agentgateway-virtual-keys
+            apiKeySecretKey: default
             config:
               baseUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
               apiFormat: {{ .Values.model.apiFormat }}
@@ -114,6 +131,24 @@ spec:
           provider: {{ .Values.model.provider }}
           secretName: {{ .Values.model.secretName }}
           {{- toYaml $llm | nindent 10 }}
+          apiFormat: {{ .Values.model.apiFormat }}
+        extraProviders: {{ if $extras }}{{ toYaml $extras | nindent 10 }}{{ else }}[]{{ end }}
+        claude:
+          enabled: {{ .Values.harnesses.claude.enabled }}
+          secretName: {{ .Values.harnesses.claude.secretName }}
+        githubMcp:
+          enabled: {{ .Values.githubMcp.enabled }}
+        langfuseMcp:
+          enabled: {{ eq .Values.observability.provider "langfuse" }}
+        phoenixMcp:
+          enabled: {{ eq .Values.observability.provider "phoenix" }}
+        workflowValidator:
+          image: {{ .Values.harnesses.workflowAgent.image }}
+        argocdMcp:
+          image: {{ .Values.images.argocdMcp }}
+        giteaMcp:
+          enabled: {{ .Values.localGitea }}
+          image: {{ .Values.images.giteaMcp }}
         realm: {{ .Values.access.realm }}
   {{- include "platform.sync" (dict "prune" true) | nindent 2 }}
 ---
@@ -130,4 +165,77 @@ spec:
         nodePort: {{ .Values.access.nodePort }}
         port: {{ .Values.access.hostPort }}
         gitea: {{ .Values.localGitea }}
+        langfuse: {{ eq .Values.observability.provider "langfuse" }}
+        phoenix: {{ eq .Values.observability.provider "phoenix" }}
+        tempo: {{ eq .Values.observability.provider "tempo" }}
+  {{- include "platform.sync" (dict "prune" true) | nindent 2 }}
+{{- if or .Values.harnesses.piGo.enabled .Values.harnesses.claude.enabled }}
+---
+# Optional, off by default: what the extra Harnesses need, next to the three the kagent chart installs
+# (claude-default, codex-default, kagent-default). harnesses.piGo.enabled adds the pi-go Harness;
+# harnesses.claude.enabled adds the Anthropic ModelConfig and the Agent that make claude-default usable.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "platform.meta" (dict "name" "harnesses" "wave" 7) }}
+spec:
+  project: default
+  destination: { server: https://kubernetes.default.svc, namespace: kagent }
+  source:
+    {{- include "platform.path" (dict "root" . "path" "components/harnesses") | nindent 4 }}
+    helm:
+      valuesObject:
+        piGo:
+          enabled: {{ .Values.harnesses.piGo.enabled }}
+          image: {{ .Values.harnesses.piGo.image }}
+          model: {{ .Values.harnesses.piGo.model | default $modelName | quote }}
+        claude:
+          enabled: {{ .Values.harnesses.claude.enabled }}
+          model: {{ .Values.harnesses.claude.model | quote }}
+        githubMcp:
+          enabled: {{ .Values.githubMcp.enabled }}
+  {{- include "platform.sync" (dict "prune" true) | nindent 2 }}
+{{- end }}
+---
+# Wave 8: the Platform's own Agents and yours (components/agents/custom/*.yaml). After wave 7, because
+# they name the RemoteMCPServers that agentgateway-routes creates.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "platform.meta" (dict "name" "agents" "wave" 8) }}
+spec:
+  project: default
+  destination: { server: https://kubernetes.default.svc, namespace: kagent }
+  source:
+    {{- include "platform.path" (dict "root" . "path" "components/agents") | nindent 4 }}
+    helm:
+      valuesObject:
+        agentBuilder:
+          enabled: {{ .Values.agents.agentBuilder.enabled }}
+          gitea: {{ .Values.localGitea }}
+        toolsImage: {{ .Values.images.tools }}
+        githubMcp:
+          enabled: {{ .Values.githubMcp.enabled }}
+        monitors:
+          - { name: monitor-kagent, project: kagent, owner: kagent-dev, repo: kagent, pinned: "kagent v{{ .Values.charts.kagent.version }}" }
+          - { name: monitor-substrate, project: Agent Substrate, owner: agent-substrate, repo: substrate, pinned: "the fork kagent-dev/substrate v{{ .Values.charts.substrate.version }}" }
+          - { name: monitor-adk, project: ADK Go, owner: google, repo: adk-go, pinned: "" }
+        traces:
+          provider: {{ .Values.observability.provider }}
+          project: {{ .Values.observability.phoenix.project }}
+        langfuseLlmConnection:
+          enabled: {{ and .Values.agents.langfuseLlmConnection.enabled (eq .Values.observability.provider "langfuse") }}
+          models:
+            - {{ $modelName | quote }}
+            {{- range $extras }}
+            - {{ .model | quote }}
+            {{- end }}
+        phoenixLlmProvider:
+          enabled: {{ and .Values.agents.phoenixLlmProvider.enabled (eq .Values.observability.provider "phoenix") }}
+          models:
+            - {{ $modelName | quote }}
+            {{- range $extras }}
+            - {{ .model | quote }}
+            {{- end }}
+        demoWorkflow:
+          enabled: {{ .Values.agents.demoWorkflow.enabled }}
+          image: {{ .Values.harnesses.workflowAgent.image }}
   {{- include "platform.sync" (dict "prune" true) | nindent 2 }}

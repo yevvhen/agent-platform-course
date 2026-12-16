@@ -1,41 +1,61 @@
-# Shape follows the byo contract observed in kagent v1.0.1 (same as L2.3); the pi-go specifics come from
-# modules/custom-harness-pi-go/ (written against alpha14/rc1), so every pi-go detail below needs re-checking:
-#   - command ["pi","a2a"] and the image come from pi-go's specs/kagent/ (Dockerfile, image-digests.sh)
-#   - pi-go's own TaskStore client targets older kagent auth; v1.0.1 uses actor JWTs injected by Substrate
-#     egress. Released pi-go images that still send x-kagent-insecure-runtime-identity are expected to fail
-#     TaskStore calls (modules/custom-harness-pi-go/pi-go-taskstore-actor-jwt.patch). The v0.4.0 image may or
-#     may not include the fix: check its release notes before you build anything.
-# Replace the image with the digest of YOUR build of pi-go v0.4.0. A tag is rejected by the CRD pattern.
+# pi-go v0.4.8 as a byo Harness on kagent v1.0.1, as a lab copy under its own names (day2-pi-go).
+# The image is the digest in course/platform/platform-lock.json (harnesses.piGo). A tag is refused by the CRD.
+# REPLACE_MODEL is the model your Platform serves; the README renders it from the ModelConfig default-model-config.
 apiVersion: api.kagent.dev/v1alpha3
 kind: Harness
 metadata:
-  name: pi-go
+  name: day2-pi-go
   namespace: kagent
 spec:
   byo: {}
   workload:
-    image: REPLACE_REGISTRY/pi-go@sha256:REPLACE_WITH_64_HEX_DIGEST
-    command: ["pi", "a2a"]
-  env:
-    - name: HOME
-      value: /home/pi
-    - name: PI_SESSIONS_DIR          # keep sessions on the DurableDir so they survive suspend
-      value: /data/sessions
+    image: ghcr.io/dimetron/pi-go-kagent@sha256:54e85ebaa6a7fd2a63e40be2c77f3f5434e602c15f834fd2c33b6884ca0bf5e0
+    command: ["pi", "a2a"]           # a byo Harness must name its command
+  env:                               # literals only: a Harness has no secret-backed env
+    # kagent reads task state from the controller's store. Without this address pi-go keeps its tasks in
+    # memory and every turn ends with "task not found". gRPC, written as http://.
+    - name: KAGENT_TASK_STORE_ADDRESS
+      value: http://kagent-controller.kagent.svc.cluster.local:8083
+    # A byo runtime gets no ModelConfig from kagent v1.0.1; pi-go then looks for an Ollama on localhost.
+    # These two name the Platform's model route. "openai/" picks pi-go's OpenAI client. No key is set here.
+    - name: PI_MODEL
+      value: "openai/REPLACE_MODEL"
+    - name: PI_BASE_URL
+      value: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
   substrate:
     workerPoolRef:
       name: kagent-default
     snapshotPolicy:
-      location: s3://ate-snapshots/kagent/
+      location: s3://ate-snapshots/day2-pi-go/     # one prefix per Harness in the Platform's bucket
+---
+# An Actor resolves only the hosts its EgressPolicies name. Without the first origin the model call fails
+# with "no such host"; without the second the task store is unreachable.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: day2-pi-go-egress
+  namespace: kagent
+spec:
+  destinations:
+    - origin: http://agentgateway-proxy.agentgateway-system.svc.cluster.local
+    - origin: http://kagent-controller.kagent.svc.cluster.local:8083
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent
 metadata:
-  name: pi-go
+  name: day2-pi-go
   namespace: kagent
 spec:
   template:
     inline:
-      description: pi-go coding agent as a byo harness (sketch)
-      systemPrompt: You are pi, a concise coding assistant.
+      description: pi-go coding agent on a byo Harness (Day 2 lab copy)
+      # The ModelConfig does not choose pi-go's model (PI_MODEL does). It is named so that kagent's egress
+      # adds the gateway's virtual key to the model call, outside the sandbox.
+      modelConfig:
+        name: default-model-config
+      systemPrompt: |
+        You are pi-go, a concise coding assistant.
   harnessRef:
-    name: pi-go
+    name: day2-pi-go
+  egressPolicyRefs:
+    - name: day2-pi-go-egress

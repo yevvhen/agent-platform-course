@@ -1,34 +1,52 @@
-# L1.5 — Observe idle suspend and resume
+# L1.5 — Suspend and resume
 
-Pins: kagent `v1.0.1` / agentgateway `v1.8.1` / fork `v1.0.1`; kind `v0.33.0` + node `v1.37.0`. Ukrainian: [README.uk.md](README.uk.md).
-
-> **Role: unchanged.** Only the plumbing under it changed: conversation history now lives in a CNPG `Cluster`, and snapshots go to the Platform's S3 store, bucket `ate-snapshots`. Use the term **Suspend** for the Substrate operation; **Pause** is a different, local snapshot operation (GLOSSARY).
+Ukrainian: [README.uk.md](README.uk.md). Needs: the Session from [L1.4](../L1.4-hello-agent/README.md).
 
 ## Goal
-See that a session's sandbox is suspended when a turn ends and resumed on the next message, and learn what survives: **conversation and durable data yes, process memory no**.
 
-## What the docs say (observed in v1.0.1 `docs/architecture/runtime-and-lifecycle.md`)
-- "Idle" is a task boundary, not a timer. After a turn ends (terminal or input-required), a lifecycle worker suspends the Actor and records a durable snapshot (`VOLUMES`).
-- The Session stays logically `READY`; Substrate ingress resumes the Actor on the next interaction. There are no public Session suspend/resume commands.
-- Conversation history lives in PostgreSQL (CNPG in the Production install, bundled in the Simple install), not in the process. `sessions.idleTtl` (default 7 days) deletes abandoned sessions; it is **not** the suspend timer.
-- Suspension may take a few seconds after the answer; a new turn arriving first can supersede it.
+See that the sandbox of a Session is suspended when a turn ends and resumed by the next message, and say what survives: **the conversation and durable data yes, process memory no**.
+
+## What happens
+
+- "Idle" is a task boundary, not a timer. When a turn ends, kagent **suspends** the Actor and Substrate stores a snapshot in the bucket `ate-snapshots`. The worker is free for another Session.
+- The Session stays `RUNTIME_STATE_READY` the whole time. The next message resumes the Actor on a worker. There is no command to suspend or resume a Session yourself.
+- The conversation history is in PostgreSQL (`kagent-pg`), not in the process.
+- Use the word **Suspend** for this. **Pause** is another, local snapshot operation (GLOSSARY).
 
 ## Steps
-1. Use the `SESSION_ID` from L1.4. In a second terminal: `./observe.sh <SESSION_ID>` (read-only).
-2. Send: `kagent agent invoke --session <ID> --task "What word did I ask you to remember?" --stream`
-3. After the answer, watch the observer for 30 to 60 seconds. Note any change in pods or Actor state.
-4. Wait a minute, then ask again: `... --task "Repeat it, and say what time it is for you."` and note the first-token latency (resume cost).
-5. Reflect: which parts came from PostgreSQL (history) and what would be lost if the agent had kept state only in a Go variable?
+
+1. In a second terminal start the observer with the `SESSION_ID` from L1.4. It only reads:
+   ```bash
+   ./observe.sh <SESSION_ID>
+   ```
+2. In the first terminal, from `course/platform`:
+   ```bash
+   task chat SESSION=<SESSION_ID> TASK="What word did I ask you to remember?"
+   ```
+   Without Task: `./bootstrap/kagent-cli.sh agent invoke --session <SESSION_ID> --task "..." --stream`.
+3. Watch the observer during the turn and for the seconds after it.
+4. Wait a minute and ask again: `TASK="Repeat it once more."` Note how long the answer takes.
+5. Write down: which part of the answer came from PostgreSQL, and what would be lost if the agent had kept the word only in a Go variable?
 
 ## Expected output
-The agent answers "pelican" after the pause. The observer may show a pod/Actor state change; the Session state alone stays `RUNTIME_STATE_READY`. The second call is slower than the first.
+
+```
+21:49:45  ACTOR_STATE_SUSPENDED worker: <none>
+21:49:48  ACTOR_STATE_SUSPENDED worker: <none>
+21:49:51  ACTOR_STATE_RESUMING worker: kagent/kagent-default-7965d96fb5-nhq7r
+21:49:54  ACTOR_STATE_SUSPENDED worker: <none>
+```
+
+The agent answers "pelican" both times. A whole turn, resume included, took 2 to 3 seconds, so the observer catches the Actor on a worker for one line or none; between turns it is `ACTOR_STATE_SUSPENDED` with no worker.
 
 ## Checkpoint
-A written note (3 lines): what you observed after the turn, the resume latency you measured, and one example of state that would survive and one that would not.
+
+A note of three lines: what the observer showed around a turn, how long the turn after the pause took, and one thing that survives a suspend and one that does not.
 
 ## Troubleshooting
+
 | Symptom | Fix |
 |---|---|
-| Nothing changes in pods | Actor state may not be a pod; this is why the lab is "observe". |
-| Agent forgets "pelican" | Different session ID, or the history did not persist: record it as a finding, do not hide it |
-| Very fast second call | Suspend may not have run yet; wait longer and repeat |
+| `no Actor yet` on every line | Wrong Session id, or another cluster: `CLUSTER=<name> ./observe.sh <SESSION_ID>`. `kubectl ate get actors -a kagent --context kind-platform` lists all Actors |
+| You never see `RESUMING` or `RUNNING` | The turn was shorter than the 3 seconds between two lines. Ask for a longer answer |
+| The agent forgets "pelican" | Another Session id. A Session keeps its history; a new Session starts empty |

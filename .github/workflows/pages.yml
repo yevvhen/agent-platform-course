@@ -1,0 +1,63 @@
+# Publishes the course slides as a small website (GitHub Pages): an index page and the four decks.
+#   https://dimetron.github.io/agent-platform-course/
+# The site holds only what the decks need: .github/pages/index.html, course/assets and, for each Day,
+# slides.html with its diagrams. The labs and the Platform stay in the repository.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - course/Day*/slides.html
+      - course/Day*/diagrams/**
+      - course/assets/**
+      - .github/pages/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push replaces a waiting one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Build the site folder
+        run: |
+          set -euo pipefail
+          mkdir -p _site/course
+          cp .github/pages/index.html _site/index.html
+          touch _site/.nojekyll
+          cp -R course/assets _site/course/assets
+          for day in course/Day*/; do
+            [ -f "$day/slides.html" ] || continue
+            mkdir -p "_site/$day"
+            cp "$day/slides.html" "_site/$day/"
+            [ -d "$day/diagrams" ] && cp -R "$day/diagrams" "_site/$day/diagrams"
+          done
+          # Every link of the index page must exist in the site.
+          for href in $(grep -o 'href="course/[^"]*"' _site/index.html | sed 's/href="//;s/"//'); do
+            [ -f "_site/$href" ] || { echo "index.html links to $href, which is not in the site" >&2; exit 1; }
+          done
+          find _site -type f | wc -l
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

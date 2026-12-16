@@ -1,0 +1,767 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+html,body{margin:0;padding:0;background:#0a0a0a;overflow:hidden;width:100%;height:100%}
+svg{display:block;width:100%;height:100%}
+</style></head><body>
+<svg id="stage" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
+<script>window.SPEC={"title": {"text": "One Actor, four moves: create, resume, suspend, fork.", "highlight": ["One", "Actor,"], "at": 0, "size": 40}, "punchline": {"text": "Create, resume, suspend, fork: the whole lifecycle is snapshots.", "underline": "the whole lifecycle is snapshots.", "at": 11.6, "size": 36}, "hold": 3, "nodes": [{"id": "s3", "icon": "db", "label": "S3 store \u00b7 bucket ate-snapshots", "x": 110, "y": 150, "w": 1380, "h": 70, "style": "bar", "role": "amber", "at": 1.0, "fill": "#141414"}, {"id": "wk", "sub": "Worker", "x": 500, "y": 300, "w": 330, "h": 170, "style": "soft", "role": "muted", "size": 19, "at": 1.5}, {"id": "a1", "icon": "box", "label": "Actor", "small": ["SUSPENDED \u00b7 no Worker"], "x": 110, "y": 340, "w": 270, "h": 90, "style": "dashed", "role": "product", "at": 3.0, "fill": "#141414"}, {"id": "ar", "icon": "box", "label": "Actor \u00b7 RUNNING", "x": 535, "y": 360, "w": 260, "h": 70, "style": "dashed", "role": "product", "size": 22, "at": 4.8, "fill": "#141414"}, {"id": "tg", "label": "Tag", "small": ["a named snapshot"], "x": 950, "y": 340, "w": 220, "h": 90, "role": "product", "tint": 0.1, "at": 8.0, "icon": "tag", "fill": "#141414"}, {"id": "fk", "icon": "box", "label": "Forked Actor", "small": ["starts from the Tag"], "x": 1225, "y": 340, "w": 265, "h": 90, "style": "dashed", "role": "success", "at": 9.3, "fill": "#141414"}], "edges": [{"id": "e1", "from": "a1", "to": "wk", "fromSide": "r", "toSide": "l", "role": "ingress", "at": 4.0, "dur": 0.5, "lineWidth": 3, "width": 0}, {"id": "e2", "from": "ar", "to": "s3", "fromSide": "t", "toSide": "b", "fromOffset": 0, "toOffset": -135, "role": "ingress", "label": "snapshot", "labelX": 680, "labelY": 262, "labelAnchor": "start", "labelSize": 18, "at": 5.8, "dur": 0.6, "lineWidth": 3, "width": 0}, {"id": "e3", "from": "s3", "to": "tg", "fromSide": "b", "toSide": "t", "fromOffset": 260, "toOffset": 0, "role": "product", "at": 7.4, "dur": 0.5, "lineWidth": 3, "width": 0}, {"id": "e4", "from": "tg", "to": "fk", "role": "success", "at": 8.7, "dur": 0.5, "fromSide": "r", "toSide": "l", "lineWidth": 3, "width": 0}], "pills": [{"text": "resume", "edge": "e1", "role": "ingress", "at": 4.1, "dur": 0.6, "rest": "hide"}, {"text": "suspend", "edge": "e2", "role": "ingress", "at": 5.9, "dur": 0.8, "rest": "hide"}, {"text": "Tag", "edge": "e3", "role": "product", "at": 7.5, "dur": 0.6, "rest": "hide"}, {"text": "fork", "edge": "e4", "role": "success", "at": 8.8, "dur": 0.5, "rest": "hide"}], "notes": [{"text": "kubectl ate create", "x": 245, "y": 322, "anchor": "middle", "role": "ingress", "at": 3.1, "size": 18}, {"text": "\u2713 Worker freed", "x": 665, "y": 500, "anchor": "middle", "role": "product", "at": 6.9, "size": 20}], "columns": [{"x": 110, "y": 640, "w": 640, "role": "ingress", "heading": "Create, resume, suspend", "at": 2.8, "steps": [{"text": "new Actors start SUSPENDED", "at": 3.4}, {"text": "resume: a Worker runs the Actor", "at": 4.9}, {"text": "suspend: snapshot, Worker freed", "at": 6.4}]}, {"x": 860, "y": 640, "w": 640, "role": "success", "heading": "Snapshots and forks", "at": 7.2, "steps": [{"text": "a Tag names one snapshot", "at": 8.2}, {"text": "a fork resumes from the Tag", "at": 9.5}, {"text": "VOLUMES fidelity keeps files, not processes", "at": 10.2}]}], "tokens": {"bg": "#0a0a0a", "grid": "#1f1f1f", "ink": "#e5e5e5", "product": "#a78bfa", "ingress": "#7cc4fa", "egress": "#d97757", "success": "#34d399", "muted": "#8f8f8f", "mono": "#c4b5fd", "pod": "#525252", "white": "#0a0a0a", "danger": "#f87171", "amber": "#fbbf24"}, "fonts": {"hand": "Geist", "mono": "JetBrains Mono"}, "fontScale": 0.92, "live": true};window.DEPTH={"tokens": {"bg": "rgba(7,22,36,0)", "grid": "rgba(120,220,250,0.16)", "muted": "#a9cadf", "pod": "#6fa3c4", "ink": "#f2faff"}, "nodeFill": "rgba(8,24,40,0.58)", "from": "#141414", "glow": 2.4};window.ICONS={"db": "<ellipse cx=\"12\" cy=\"6\" rx=\"7\" ry=\"3\"/><path d=\"M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6\"/><path d=\"M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6\"/>", "box": "<path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9z\"/><path d=\"M12 12l8-4.5\"/><path d=\"M12 12v9\"/><path d=\"M12 12L4 7.5\"/>", "tag": "<path d=\"M3 4h8l10 10-7 7L4 11z\"/><circle cx=\"8\" cy=\"8\" r=\"1.4\"/>"};</script>
+<script>
+// ?depth: the deck uses assets/depth.css. The diagram becomes a transparent overlay on the slide:
+// no page fill, glass boxes, and every stroke glowing softly in its own colour (Tron-style light lines).
+if (new URLSearchParams(location.search).has("depth") && window.DEPTH) {
+  const D = window.DEPTH;
+  Object.assign(window.SPEC.tokens, D.tokens);
+  (window.SPEC.nodes || []).forEach((n) => { if (n.fill === D.from) n.fill = D.nodeFill; if (n.shapeFill === D.from) n.shapeFill = D.nodeFill; });
+  document.documentElement.style.background = document.body.style.background = "transparent";
+  if (D.glow) {
+    document.body.insertAdjacentHTML("afterbegin",
+      `<svg width="0" height="0" style="position:absolute"><filter id="lightline" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+         <feGaussianBlur in="SourceGraphic" stdDeviation="${D.glow}" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.75 0" result="g"/>
+         <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>`);
+    document.getElementById("stage").style.filter = "url(#lightline)";
+  }
+}
+</script>
+<script>// Reusable sketch mascot: a small hand-drawn cat that sits and watches the diagram.
+// Shared by lib/engine.js (landscape) and lib/shorts/engine-short.js (vertical); injected by both build scripts.
+// Spec:  mascot: {x, y, scale: 1, at: 1.0, role: ink, lookAt: [x, y]}   (x, y = top-left; local size ~110x110 at scale 1)
+// Deterministic: draw-on, a blink every ~4.3 s and a slow tail swish are pure functions of t.
+window.buildMascot = function (m, A) {
+  const s = m.scale ?? 1, at = m.at ?? 1, ink = A.col(m.role || 'ink');
+  const g = A.el('g', { transform: `translate(${m.x},${m.y}) scale(${s})`, opacity: 0, 'data-mascot': '1' }, A.root);
+  const sw = 2.4 / Math.sqrt(s);
+  const circle = (cx, cy, rx, ry, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * Math.PI * 2 - Math.PI / 2; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+  const P = (pts, extra = {}) => A.drawable(A.roughPolyD(pts, A.nextSeed(), 0.02), ink, sw, g, extra);
+  // tail (behind the body), swishes around its root
+  const tailG = A.el('g', {}, g);
+  const tail = A.drawable(A.roughPolyD([[74, 100], [90, 99], [101, 88], [99, 74], [91, 70]], A.nextSeed(), 0.03), ink, sw, tailG);
+  // body: sitting pear shape, filled with the page colour so it reads over the dot grid
+  const body = P([[38, 50], [29, 68], [24, 88], [27, 104], [73, 104], [76, 88], [71, 68], [62, 50]], { fill: A.TOK.bg, 'fill-opacity': 0 });
+  const pawL = P([[42, 104], [42, 93]]), pawR = P([[58, 104], [58, 93]]);
+  // head + ears
+  const ears = P([[33, 22], [31, 2], [46, 13], [54, 13], [69, 2], [67, 22]]);
+  const head = P(circle(50, 33, 22, 19), { fill: A.TOK.bg, 'fill-opacity': 0 });
+  const eyeG = A.el('g', { opacity: 0 }, g);
+  const eyes = [42, 58].map(cx => A.el('ellipse', { cx, cy: 31, rx: 2.8, ry: 3.4, fill: ink }, eyeG));
+  const nose = A.el('path', { d: 'M47.5,38 L52.5,38 L50,41 Z', fill: A.col('egress') }, eyeG);
+  const wh = A.el('path', { d: 'M28,38 L41,40 M28,44 L41,43 M72,38 L59,40 M72,44 L59,43', stroke: ink, 'stroke-width': 1.2, 'stroke-linecap': 'round', fill: 'none' }, eyeG);
+  const strokes = [tail, body, pawL, pawR, ears, head];
+  // optional gaze: pupils shift up to 1.6 px towards lookAt (design coords)
+  let gx = 0, gy = 0;
+  if (m.lookAt) { const dx = m.lookAt[0] - (m.x + 50 * s), dy = m.lookAt[1] - (m.y + 31 * s), L = Math.hypot(dx, dy) || 1; gx = dx / L * 1.6; gy = dy / L * 1.6; }
+  A.lintItems.push({ el: g, name: 'mascot' });
+  A.ev(at + 1.4);
+  A.anims.push(t => {
+    const p = A.prog(t, at, 1.1);
+    g.setAttribute('opacity', p > 0 ? 1 : 0);
+    strokes.forEach((d, i) => A.setDraw(d, A.easeOut(A.clamp(p * strokes.length - i * 0.6, 0, 1))));
+    body.setAttribute('fill-opacity', p); head.setAttribute('fill-opacity', p);
+    const pe = A.easeOut(A.prog(t, at + 0.9, 0.3));
+    eyeG.setAttribute('opacity', pe);
+    const ph = ((t - at) % 4.3 + 4.3) % 4.3, blink = ph > 4.1 ? 0.15 : 1;  // short blink
+    eyes.forEach(e => { e.setAttribute('ry', 3.4 * blink); e.setAttribute('transform', `translate(${gx},${gy})`); });
+    tailG.setAttribute('transform', `rotate(${Math.sin(Math.max(0, t - at) * 1.6) * 7} 74 100)`);
+  });
+  // lint: the cat must not touch any node box, edge or text (screen-space boxes, so it works at every output size)
+  window.mascotLint = function () {
+    const issues = [], cb = g.getBoundingClientRect(), pad = 4;
+    const hit = r => r.width > 0 && cb.left - pad < r.right && r.left < cb.right + pad && cb.top - pad < r.bottom && r.top < cb.bottom + pad;
+    A.root.querySelectorAll('path, text, rect, line, circle').forEach(e => {
+      if (g.contains(e) || e.closest('[data-zone]')) return;
+      if (+(getComputedStyle(e).opacity) === 0) return;
+      if (hit(e.getBoundingClientRect())) issues.push('mascot overlaps: <' + e.tagName + '> ' + (e.textContent || e.getAttribute('d') || '').slice(0, 40));
+    });
+    return issues;
+  };
+};
+
+// Sketch-diagram animation engine. Deterministic: everything is a pure function of t (seconds).
+(function () {
+  const S = window.SPEC;
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = 1600, H = 900;
+  // Themes: 'sketch' (default, light paper) and 'matrix' (black, phosphor green, mono, falling-code rain).
+  const THEMES = {
+    sketch: { tokens: {}, fonts: {}, fontScale: 1, rain: false },
+    matrix: {
+      tokens: { bg: '#0a0f0a', grid: '#10301a', ink: '#39d353', product: '#00ff41', ingress: '#7dffa0',
+        egress: '#ff6b4a', success: '#00ff41', muted: '#2f9e4f', mono: '#00ff41', pod: '#2f9e4f', white: '#0a0f0a', danger: '#ff6b4a', amber: '#d6ff3d' },
+      fonts: { hand: 'Geist Mono' }, fontScale: 0.84, rain: true
+    }
+  };
+  const THEME = THEMES[S.theme || 'sketch'] || THEMES.sketch;
+  const TOK = Object.assign({
+    bg: '#f6f5ee', grid: '#dbdad3', ink: '#292926', product: '#6e24db', ingress: '#2d55d0',
+    egress: '#c95e33', success: '#366e47', muted: '#696964', mono: '#6d437d', pod: '#706f72', white: '#ffffff',
+    danger: '#b8403a', amber: '#a87a12'
+  }, THEME.tokens, S.tokens || {});
+  const FONT = Object.assign({ hand: 'Kalam', mono: 'Geist Mono' }, THEME.fonts, S.fonts || {});
+  const FS = S.fontScale ?? THEME.fontScale;
+  const col = r => TOK[r] || r || TOK.ink;
+
+  // ---------- helpers ----------
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  let seedCounter = 7;
+  const nextSeed = () => (seedCounter = (seedCounter * 9301 + 49297) % 233280);
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const easeOut = p => 1 - Math.pow(1 - p, 3);
+  const easeInOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  const prog = (t, at, dur) => dur <= 0 ? (t >= at ? 1 : 0) : clamp((t - at) / dur);
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || root).appendChild(e); return e; }
+  const J = (r, amt) => (r() - .5) * 2 * amt;
+
+  function roughRectD(x, y, w, h, rad, seed, amt = 1.6) {
+    const r = rng(seed), j = () => J(r, amt);
+    const R = Math.min(rad, w / 2, h / 2);
+    const o = J(r, 3); // start overshoot
+    return `M${x + R + o},${y + j()} L${x + w - R + j()},${y + j()} Q${x + w + j()},${y + j()} ${x + w + j()},${y + R + j()}`
+      + ` L${x + w + j()},${y + h - R + j()} Q${x + w + j()},${y + h + j()} ${x + w - R + j()},${y + h + j()}`
+      + ` L${x + R + j()},${y + h + j()} Q${x + j()},${y + h + j()} ${x + j()},${y + h - R + j()}`
+      + ` L${x + j()},${y + R + j()} Q${x + j()},${y + j()} ${x + R + 6 + Math.abs(o)},${y + j()}`;
+  }
+  function roughLineD(x1, y1, x2, y2, seed, bow = 0.012) {
+    const r = rng(seed); const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+    const nx = -dy / L, ny = dx / L, b = J(r, L * bow) + 0.6;
+    const mx = (x1 + x2) / 2 + nx * b, my = (y1 + y2) / 2 + ny * b;
+    return `M${x1 + J(r, .8)},${y1 + J(r, .8)} Q${mx},${my} ${x2 + J(r, .8)},${y2 + J(r, .8)}`;
+  }
+  function roughPolyD(pts, seed, bow = 0.01) {
+    const r = rng(seed); let d = `M${pts[0][0] + J(r, .8)},${pts[0][1] + J(r, .8)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const [x1, y1] = pts[i - 1], [x2, y2] = pts[i]; const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+      const b = J(r, L * bow) + 0.6, mx = (x1 + x2) / 2 - dy / L * b, my = (y1 + y2) / 2 + dx / L * b;
+      d += ` Q${mx},${my} ${x2 + J(r, .8)},${y2 + J(r, .8)}`;
+    }
+    return d;
+  }
+  function drawable(d, stroke, sw, parent, extra = {}) {
+    const p = el('path', Object.assign({ d, fill: 'none', stroke, 'stroke-width': sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, extra), parent);
+    return p;
+  }
+  function setDraw(p, f) { p.setAttribute('stroke-dashoffset', 1 - f); p.setAttribute('opacity', f > 0 ? 1 : 0); }
+  function text(str, x, y, o, parent) {
+    const t = el('text', Object.assign({ x, y, fill: TOK.ink, 'font-family': FONT.hand, 'font-size': 24 }, o), parent);
+    if (FS !== 1) t.setAttribute('font-size', (+t.getAttribute('font-size')) * FS);
+    t.textContent = str; return t;
+  }
+
+  // ---------- stage ----------
+  const svg = document.getElementById('stage');
+  const qs = new URLSearchParams(location.search);
+  const outW = +(qs.get('w') || 1600);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', outW); svg.setAttribute('height', outW * H / W);
+  const defs = el('defs', {}, svg);
+  const pat = el('pattern', { id: 'dots', width: 24, height: 24, patternUnits: 'userSpaceOnUse' }, defs);
+  el('circle', { cx: 12, cy: 12, r: 1.5, fill: TOK.grid }, pat);
+  el('rect', { width: W, height: H, fill: TOK.bg }, svg);
+  el('rect', { width: W, height: H, fill: 'url(#dots)' }, svg);
+  const rainAnims = [];
+  if (THEME.rain) buildRain();
+  const root = el('g', {}, svg);
+  // Faint falling-code rain. Seeded, so every frame is a pure function of t.
+  function buildRain() {
+    const g = el('g', { opacity: S.rainOpacity ?? 0.16, 'font-family': '"Noto Serif CJK JP", "Geist Mono", monospace', 'font-size': 20 }, svg);
+    const glyphs = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789';
+    const r = rng(1999), STEP = 26, CH = 24;
+    for (let x = 8; x < W; x += STEP * 2) {
+      const len = 8 + Math.floor(r() * 14), speed = 60 + r() * 120, phase = r() * (H + len * CH);
+      const colG = el('g', {}, g), cells = [];
+      for (let i = 0; i < len; i++) {
+        const t = el('text', { x: x + (r() < .5 ? 0 : STEP), y: i * CH, fill: i === len - 1 ? '#c8ffd4' : '#00ff41', opacity: (0.25 + 0.75 * i / len).toFixed(2) }, colG);
+        t.textContent = glyphs[Math.floor(r() * glyphs.length)]; cells.push(t);
+      }
+      const swapSeed = Math.floor(r() * 1e6);
+      rainAnims.push(t => {
+        const span = H + len * CH;
+        colG.setAttribute('transform', `translate(0,${(((phase + speed * t) % span) - len * CH).toFixed(1)})`);
+        const k = Math.floor(t * 4), rr = rng(swapSeed + k); // a few glyphs flicker 4x per second
+        cells[Math.floor(rr() * len)].textContent = glyphs[Math.floor(rr() * glyphs.length)];
+      });
+    }
+  }
+  const anims = []; // (t) => void
+  const lintItems = []; // {el, name, kind}
+  const events = [];   // times, for auto duration
+  const ev = (...ts) => ts.forEach(x => events.push(x));
+  let filterId = 0;
+  function blurFilter() { const f = el('filter', { id: 'bf' + (++filterId), x: '-20%', y: '-60%', width: '140%', height: '220%' }, defs); const g = el('feGaussianBlur', { stdDeviation: 0 }, f); return { id: 'bf' + filterId, g }; }
+
+  // ---------- builders ----------
+  function wordText(spec, y, size, defaultAt) {
+    const g = el('g', {});
+    const t = text('', spec.x ?? 110, y, { 'font-size': size, 'font-weight': 700 }, g);
+    const words = spec.text.split(' ');
+    const hl = new Set(spec.highlight || []);
+    const tsp = words.map((w, i) => { const s = el('tspan', { fill: hl.has(w) ? col(spec.highlightRole || 'product') : TOK.ink }, t); s.textContent = w + (i < words.length - 1 ? ' ' : ''); return s; });
+    lintItems.push({ el: t, name: 'title:' + spec.text.slice(0, 20) });
+    return { g, t, tsp, at: spec.at ?? defaultAt, step: spec.wordStep ?? 0.12 };
+  }
+
+  function buildTitle() {
+    const T = S.title, P = S.punchline;
+    const y = T.y ?? 92, size = T.size ?? 42;
+    const a = wordText(T, y, size, 0);
+    ev(a.at + a.tsp.length * a.step);
+    let swapAt = Infinity, swapDur = 0.8, b = null, ul = null, ulAt = 0;
+    const fa = blurFilter(); a.g.setAttribute('filter', `url(#${fa.id})`);
+    if (P) {
+      swapAt = P.at; swapDur = P.swapDur ?? 0.8;
+      b = wordText(Object.assign({ x: T.x }, P), y, P.size ?? size, swapAt + swapDur * 0.6);
+      b.at = swapAt + swapDur * 0.6;
+      ev(b.at + b.tsp.length * b.step);
+      if (P.underline) {
+        const full = P.text, idx = full.indexOf(P.underline);
+        const x0 = b.t.getStartPositionOfChar(idx).x, w = b.t.getSubStringLength(idx, P.underline.length);
+        const r = rng(nextSeed());
+        const d = `M${x0 - 4},${y + 14} Q${x0 + w * 0.3},${y + 18 + J(r, 2)} ${x0 + w * 0.55},${y + 15} T${x0 + w + 6},${y + 13}`;
+        ul = drawable(d, col(P.underlineRole || 'success'), 3.5);
+        ulAt = b.at + b.tsp.length * b.step + 0.15; ev(ulAt + 0.6);
+      }
+    }
+    anims.push(t => {
+      a.tsp.forEach((s, i) => s.setAttribute('opacity', easeOut(prog(t, a.at + i * a.step, 0.18))));
+      const sp = prog(t, swapAt, swapDur * 0.7);
+      fa.g.setAttribute('stdDeviation', 10 * easeInOut(sp)); a.g.setAttribute('opacity', 1 - easeInOut(sp));
+      if (b) b.tsp.forEach((s, i) => s.setAttribute('opacity', easeOut(prog(t, b.at + i * b.step, 0.18))));
+      if (ul) setDraw(ul, easeInOut(prog(t, ulAt, 0.6)));
+    });
+  }
+
+  // Zone: dashed, tinted region with a small-caps label top-left. Drawn under nodes.
+  const zoneLabels = [];
+  function buildZone(z) {
+    const at = z.at ?? 0, c = col(z.role || 'ingress'), rad = z.radius ?? 18;
+    const g = el('g', {});
+    const fill = el('rect', { x: z.x, y: z.y, width: z.w, height: z.h, rx: rad, fill: c, 'fill-opacity': z.alpha ?? 0.07, opacity: 0 }, g);
+    const border = el('path', { d: roughRectD(z.x, z.y, z.w, z.h, rad, nextSeed(), 0.8), fill: 'none', stroke: c, 'stroke-opacity': 0.55, 'stroke-width': 2, 'stroke-dasharray': '8 7', 'stroke-linecap': 'round', opacity: 0 }, g);
+    const lbl = text((z.label || '').toUpperCase(), z.x + 18, z.y + 30, { 'font-size': z.size ?? 16, 'letter-spacing': 1.6, fill: c, 'font-weight': 700, stroke: TOK.bg, 'stroke-width': 7, 'stroke-linejoin': 'round', 'paint-order': 'stroke', opacity: 0 }, g);
+    zoneLabels.push(lbl); // lifted above edges in init(), so lines pass under the label
+    if (z.label) lintItems.push({ el: lbl, name: 'zone:' + z.label });
+    ev(at + 0.8);
+    anims.push(t => {
+      const p = easeInOut(prog(t, at, 0.6));
+      fill.setAttribute('opacity', p); border.setAttribute('opacity', p);
+      border.setAttribute('stroke-dashoffset', (1 - p) * 60);
+      lbl.setAttribute('opacity', easeOut(prog(t, at + 0.3, 0.3)));
+    });
+  }
+
+  const nodes = {};
+  function buildNode(n) {
+    const at = n.at ?? 0, c = col(n.role), style = n.style || 'solid';
+    const g = el('g', {});
+    const rad = n.radius ?? (style === 'bar' ? 18 : 14);
+    const sw = n.strokeWidth ?? (style === 'soft' || style === 'dashed' ? 2.4 : 3.2);
+    const stroke = style === 'soft' ? TOK.pod : (n.stroke ? col(n.stroke) : c);
+    const fillRect = el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: rad, fill: n.fill ? col(n.fill) : TOK.bg, opacity: 0 }, g);
+    const tint = n.tint ? el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: rad, fill: c, 'fill-opacity': typeof n.tint === 'number' ? n.tint : 0.1, opacity: 0 }, g) : null;
+    const paths = [];
+    if (style === 'dashed') {
+      paths.push(el('path', { d: roughRectD(n.x, n.y, n.w, n.h, rad, nextSeed(), 1.0), fill: 'none', stroke, 'stroke-width': sw, 'stroke-dasharray': '9 7', 'stroke-linecap': 'round', opacity: 0 }, g));
+    } else {
+      paths.push(drawable(roughRectD(n.x, n.y, n.w, n.h, rad, nextSeed()), stroke, sw, g));
+      paths.push(drawable(roughRectD(n.x, n.y, n.w, n.h, rad, nextSeed(), 2.2), stroke, sw * 0.45, g, { 'stroke-opacity': 0.55 }));
+    }
+    const fs = n.size ?? (style === 'bar' ? 23 : 27);
+    const lblFill = n.labelRole ? col(n.labelRole) : (n.role && n.role !== 'ink' ? c : TOK.ink);
+    // Multi-line node: label, then `lines` (normal) and `small` (muted, smaller), centred as one block.
+    // labelPos: top puts the label at the top (for containers that hold nested nodes).
+    const ls = (n.lines || []).map(x => ({ text: x, size: n.lineSize ?? 18, fill: n.lineRole ? col(n.lineRole) : TOK.ink }))
+      .concat((n.small || []).map(x => ({ text: x, size: n.smallSize ?? 15, fill: TOK.muted })));
+    const gapL = n.lineGap ?? 8;
+    const blockH = fs + ls.reduce((a, l) => a + l.size + gapL, 0);
+    const ly = n.labelPos === 'top' ? n.y + (n.labelTop ?? 20) + fs * 0.8
+      : ls.length ? n.y + (n.h - blockH) / 2 + fs * 0.8 : n.y + n.h / 2 + fs * 0.35 + (n.sub ? 8 : 0);
+    const lbl = text(n.label || '', n.x + n.w / 2, ly, { 'text-anchor': 'middle', 'font-size': fs, 'font-weight': n.bold ? 700 : 400, fill: lblFill, opacity: 0 }, g);
+    lintItems.push({ el: lbl, name: 'node:' + n.id });
+    const extra = []; let yy = ly + fs * 0.2;
+    ls.forEach((l, i) => { yy += l.size + gapL; const t0 = text(l.text, n.x + n.w / 2, yy, { 'text-anchor': 'middle', 'font-size': l.size, fill: l.fill, opacity: 0 }, g); extra.push(t0); lintItems.push({ el: t0, name: `line:${n.id}:${i}`, owner: n }); });
+    if (ls.length) lintItems[lintItems.findIndex(i => i.el === lbl)].owner = n;
+    let sub = null;
+    if (n.sub) { sub = text(n.sub, n.x + 12, n.y + 26, { 'font-size': 19, fill: TOK.muted, 'font-style': 'italic', opacity: 0 }, g); lintItems.push({ el: sub, name: 'sub:' + n.id }); }
+    nodes[n.id] = n;
+    let badge = null;
+    if (n.badge) {
+      const bd = typeof n.badge === 'string' ? { text: n.badge } : n.badge;
+      badge = pill(bd.text, n.x + n.w / 2, n.y, col(bd.role || 'product'), 'badge:' + n.id);
+      badge.at = bd.at ?? at + 0.4; ev(badge.at + 0.3);
+    }
+    ev(at + 0.8);
+    anims.push(t => {
+      const p = easeInOut(prog(t, at, 0.55));
+      if (style === 'dashed') { paths[0].setAttribute('opacity', p); }
+      else paths.forEach((q, i) => setDraw(q, clamp(p * 1.15 - i * 0.15)));
+      fillRect.setAttribute('opacity', tint ? p : (p > 0 ? 1 : 0)); if (tint) tint.setAttribute('opacity', p);
+      const lp = easeOut(prog(t, at + 0.3, 0.3)); lbl.setAttribute('opacity', lp); if (sub) sub.setAttribute('opacity', lp); extra.forEach(x => x.setAttribute('opacity', lp));
+      if (badge) badge.set(t, prog(t, badge.at, 0.25));
+    });
+  }
+
+  function pill(str, cx, cy, fill, name, size = 17) {
+    const g = el('g', { opacity: 0 });
+    const r = el('rect', { rx: 12, fill }, g);
+    const tx = text(str, 0, size * 0.36, { 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, fill: TOK.white }, g);
+    const w = tx.getComputedTextLength() + 26, h = size + 12;
+    r.setAttribute('x', -w / 2); r.setAttribute('y', -h / 2); r.setAttribute('width', w); r.setAttribute('height', h);
+    lintItems.push({ el: g, name: 'pill:' + str, kind: 'pill' });
+    const o = { g, w, h, cx, cy, move(x, y) { o.cx = x; o.cy = y; }, set(t, p, alpha = 1) {
+      const s = p <= 0 ? 0 : 0.6 + 0.4 * easeOut(p) + (p < 1 ? 0.08 * Math.sin(p * Math.PI) : 0);
+      g.setAttribute('transform', `translate(${o.cx},${o.cy}) scale(${s})`); g.setAttribute('opacity', p > 0 ? alpha : 0);
+    } };
+    return o;
+  }
+
+  function anchor(n, side, off = 0) {
+    switch (side) {
+      case 'l': return [n.x, n.y + n.h / 2 + off]; case 'r': return [n.x + n.w, n.y + n.h / 2 + off];
+      case 't': return [n.x + n.w / 2 + off, n.y]; default: return [n.x + n.w / 2 + off, n.y + n.h];
+    }
+  }
+  const edges = {};
+  function buildEdge(e, i) {
+    const A = nodes[e.from], B = nodes[e.to];
+    if (!A || !B) throw new Error('edge refs unknown node ' + e.from + '/' + e.to);
+    let fs = e.fromSide, ts = e.toSide;
+    if (!fs || !ts) {
+      const dx = (B.x + B.w / 2) - (A.x + A.w / 2), dy = (B.y + B.h / 2) - (A.y + A.h / 2);
+      if (Math.abs(dx) > Math.abs(dy)) { fs = fs || (dx > 0 ? 'r' : 'l'); ts = ts || (dx > 0 ? 'l' : 'r'); }
+      else { fs = fs || (dy > 0 ? 'b' : 't'); ts = ts || (dy > 0 ? 't' : 'b'); }
+    }
+    // via: [[x,y], ...] waypoints for routed (elbow) edges. Gap trims only the two ends.
+    const pts = [anchor(A, fs, e.fromOffset || 0), ...(e.via || []), anchor(B, ts, e.toOffset || 0)].map(p => [...p]);
+    const gap = e.gap ?? 8;
+    const trim = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; p[0] += (q[0] - p[0]) / L * gap; p[1] += (q[1] - p[1]) / L * gap; };
+    trim(pts[0], pts[1]); trim(pts[pts.length - 1], pts[pts.length - 2]);
+    const [x1, y1] = pts[0], [x2, y2] = pts[pts.length - 1];
+    const sx = pts[1][0] - x1, sy = pts[1][1] - y1, sL = Math.hypot(sx, sy) || 1, uy = (e.via ? 0 : sy / sL);
+    const c = col(e.role), at = e.at ?? 0, dur = e.dur ?? 0.5;
+    const line = drawable(pts.length > 2 ? roughPolyD(pts, nextSeed()) : roughLineD(x1, y1, x2, y2, nextSeed()), c, e.width ?? 3);
+    const guide = el('path', { d: 'M' + pts.map(p => p.join(',')).join(' L'), fill: 'none', stroke: 'none' });
+    const heads = [], tails = [];
+    const arrow = (px, py, qx, qy, into) => { const hl = 13, ang = Math.atan2(py - qy, px - qx); for (const s of [-1, 1]) { const a2 = ang + Math.PI + s * 0.5; into.push(drawable(roughLineD(px, py, px + Math.cos(a2) * hl, py + Math.sin(a2) * hl, nextSeed(), 0), c, e.width ?? 3)); } };
+    const pn = pts[pts.length - 2];
+    if (e.head !== false) arrow(x2, y2, pn[0], pn[1], heads);
+    if (e.bidir) arrow(x1, y1, pts[1][0], pts[1][1], tails);
+    let lbl = null;
+    if (e.label) {
+      const vert = Math.abs(uy) > .7;
+      const mx = e.labelX ?? ((x1 + x2) / 2 + (e.labelDx ?? (vert ? 14 : 0))), my = e.labelY ?? ((y1 + y2) / 2 + (e.labelDy ?? (vert ? 6 : -14)));
+      const anc = e.labelAnchor ?? (vert ? 'start' : 'middle'), lsz = e.labelSize ?? 21;
+      lbl = text('', mx, my, { 'font-size': lsz, 'font-style': 'italic', fill: e.labelRole ? col(e.labelRole) : c, 'text-anchor': anc, opacity: 0 });
+      String(e.label).split('\n').forEach((ln, i) => { const ts2 = el('tspan', { x: mx, dy: i ? lsz * 1.2 : 0 }, lbl); ts2.textContent = ln; });
+      lintItems.push({ el: lbl, name: 'edgelabel:' + e.label });
+    }
+    edges[e.id || i] = { guide, x1, y1, x2, y2 };
+    ev(at + dur + 0.3);
+    anims.push(t => {
+      const p = easeInOut(prog(t, at, dur)); setDraw(line, p);
+      heads.forEach(h => setDraw(h, prog(t, at + dur * 0.85, 0.15))); tails.forEach(h => setDraw(h, prog(t, at, 0.15)));
+      if (lbl) lbl.setAttribute('opacity', easeOut(prog(t, at + dur * 0.5, 0.3)));
+    });
+  }
+
+  function buildTraveller(pl) {
+    const E = edges[pl.edge]; if (!E) throw new Error('pill refs unknown edge ' + pl.edge);
+    const P = pill(pl.text, E.x1, E.y1, col(pl.role || 'ingress'), 'travel:' + pl.text, pl.size ?? 16);
+    const at = pl.at ?? 0, dur = pl.dur ?? 0.9, len = E.guide.getTotalLength();
+    const rest = pl.rest || 'stay'; // stay | hide
+    const ox = pl.restDx || 0, oy = pl.restDy || 0;
+    ev(at + dur + 0.3);
+    if (rest === 'hide') P.g.removeAttribute('data-lint'), lintItems.splice(lintItems.findIndex(i => i.el === P.g), 1);
+    anims.push(t => {
+      const p = easeInOut(prog(t, at, dur)); const pt = E.guide.getPointAtLength(len * (pl.from ?? 0.05 + 0) + len * ((pl.to ?? 0.95) - (pl.from ?? 0.05)) * p);
+      const k = easeOut(prog(t, at + dur, 0.3));
+      P.move(pt.x + ox * k, pt.y + oy * k);
+      const fade = rest === 'hide' ? 1 - prog(t, at + dur, 0.3) : 1;
+      P.set(t, t < at ? 0 : 1, fade);
+    });
+  }
+
+  function buildNote(n) {
+    const at = n.at ?? 0;
+    const t0 = text(n.text, n.x, n.y, { 'font-size': n.size ?? 21, fill: col(n.role || 'muted'), 'font-style': n.italic === false ? 'normal' : 'italic', 'text-anchor': n.anchor || 'start', 'font-weight': n.bold ? 700 : 400, opacity: 0 });
+    if (n.mono) t0.setAttribute('font-family', FONT.mono);
+    lintItems.push({ el: t0, name: 'note:' + n.text });
+    ev(at + 0.4);
+    anims.push(t => { const p = easeOut(prog(t, at, 0.35)); t0.setAttribute('opacity', p); t0.setAttribute('transform', `translate(0,${(1 - p) * 6})`); });
+  }
+
+  function buildColumn(c) {
+    const at = c.at ?? 0, cc = col(c.role), x = c.x, y = c.y, w = c.w ?? 560;
+    const hd = text(c.heading, x, y, { 'font-size': c.headingSize ?? 28, fill: cc, 'font-weight': 700, opacity: 0 });
+    lintItems.push({ el: hd, name: 'heading:' + c.heading });
+    const ul = drawable(roughLineD(x - 2, y + 16, x + w, y + 18, nextSeed(), 0.004), cc, 3);
+    const items = [];
+    let yy = y + 66;
+    (c.steps || []).forEach((s, i) => {
+      const st = typeof s === 'string' ? { text: s } : s;
+      const g = el('g', { opacity: 0 });
+      el('circle', { cx: x + 13, cy: yy - 8, r: 13, fill: 'none', stroke: TOK.ink, 'stroke-width': 1.8 }, g);
+      text(String(i + 1), x + 13, yy - 1, { 'font-size': 18, 'text-anchor': 'middle', 'font-weight': 700 }, g);
+      const tx = text(st.text, x + 38, yy, { 'font-size': c.stepSize ?? 23, fill: TOK.ink }, g);
+      lintItems.push({ el: tx, name: 'step:' + st.text });
+      items.push({ g, at: st.at ?? at + 0.5 + i * 0.6 }); yy += c.stepGap ?? 40;
+    });
+    if (c.code) {
+      const cd = Array.isArray(c.code) ? { lines: c.code } : c.code;
+      yy += 8;
+      const cat = cd.at ?? (items.length ? items[items.length - 1].at + 0.6 : at + 0.6);
+      cd.lines.forEach((ln, i) => {
+        const g = el('g', { opacity: 0 });
+        const tx = text(ln, x, yy, { 'font-size': cd.size ?? 19, fill: TOK.mono, 'font-family': FONT.mono, 'xml:space': 'preserve' }, g);
+        tx.setAttribute('style', 'white-space:pre');
+        lintItems.push({ el: tx, name: 'code:' + ln });
+        items.push({ g, at: cat + i * 0.12 }); yy += cd.gap ?? 27;
+      });
+    }
+    items.forEach(it => ev(it.at + 0.4)); ev(at + 0.8);
+    anims.push(t => {
+      hd.setAttribute('opacity', easeOut(prog(t, at, 0.3)));
+      setDraw(ul, easeInOut(prog(t, at + 0.15, 0.5)));
+      items.forEach(it => { const p = easeOut(prog(t, it.at, 0.35)); it.g.setAttribute('opacity', p); it.g.setAttribute('transform', `translate(${(1 - p) * -10},0)`); });
+    });
+  }
+
+  // ---------- lint ----------
+  function bbox(e) { const b = e.getBBox(); const m = e.getCTM ? e.getCTM() : null; if (m && (m.e || m.f || m.a !== 1)) return { x: b.x * m.a + m.e, y: b.y * m.d + m.f, width: b.width * m.a, height: b.height * m.d }; return b; }
+  window.lintLayout = function () {
+    window.renderAt(window.DURATION - 0.01);
+    const bs = lintItems.map(i => ({ name: i.name, owner: i.owner, b: bbox(i.el) })).filter(i => i.b.width > 0);
+    const issues = [];
+    for (const i of bs) if (i.owner) { const o = i.owner, B = i.b; if (B.x < o.x + 4 || B.x + B.width > o.x + o.w - 4 || B.y < o.y + 2 || B.y + B.height > o.y + o.h - 2) issues.push('text outside its box: ' + i.name); }
+    for (const i of bs) if (i.b.x < 20 || i.b.y < 10 || i.b.x + i.b.width > W - 20 || i.b.y + i.b.height > H - 10) issues.push('out of frame: ' + i.name);
+    const pad = 1;
+    for (let a = 0; a < bs.length; a++) for (let c = a + 1; c < bs.length; c++) {
+      const A = bs[a].b, B = bs[c].b;
+      if (A.x + pad < B.x + B.width && B.x + pad < A.x + A.width && A.y + pad < B.y + B.height && B.y + pad < A.y + A.height) {
+        if (bs[a].name.startsWith('title') && bs[c].name.startsWith('title')) continue; // swap: one is hidden
+        if (bs[a].owner && bs[a].owner === bs[c].owner) continue; // lines of one node: laid out by the engine, checked by containment
+        issues.push(`overlap: ${bs[a].name}  <->  ${bs[c].name}`);
+      }
+    }
+    return issues.concat(window.mascotLint ? window.mascotLint() : []);
+  };
+
+  // ---------- init ----------
+  async function init() {
+    await Promise.all([`700 42px "${FONT.hand}"`, `400 24px "${FONT.hand}"`, `italic 400 20px "${FONT.hand}"`, `400 19px "${FONT.mono}"`].map(f => document.fonts.load(f)));
+    await document.fonts.ready;
+    window.FONTS_OK = [document.fonts.check(`700 42px "${FONT.hand}"`), document.fonts.check(`19px "${FONT.mono}"`)];
+    (S.zones || []).forEach(buildZone);
+    (S.nodes || []).forEach(buildNode);
+    (S.edges || []).forEach(buildEdge);
+    zoneLabels.forEach(l => root.appendChild(l));
+    (S.columns || []).forEach(buildColumn);
+    (S.notes || []).forEach(buildNote);
+    (S.pills || []).forEach(buildTraveller);
+    if (S.mascot && window.buildMascot) window.buildMascot(S.mascot, { el, drawable, setDraw, roughPolyD, nextSeed, anims, ev, lintItems, root, TOK, col, easeOut, prog, clamp });
+    buildTitle();
+    const lastEvent = Math.max(...events);
+    window.DURATION = S.duration ?? Math.ceil((lastEvent + (S.hold ?? 3)) * 2) / 2;
+    window.LAST_EVENT = lastEvent;
+    window.renderAt = t => { rainAnims.forEach(f => f(t)); anims.forEach(f => f(t)); };
+    window.renderAt(qs.has('t') ? +qs.get('t') : window.DURATION - 0.01);
+    window.READY = true;
+  }
+  init().catch(e => { window.ERROR = String(e && e.stack || e); });
+})();
+</script>
+<script>// Node shapes for course diagrams, drawn under the engine's labels (the engine itself is unchanged).
+// A node with `shape: hex | pill | diamond | circle` has its engine box hidden by build.py (stroke 0, clear
+// fill); this file draws the shape in its place. Every shape touches the middle of each side of its box, so
+// edges still meet it. hex = a block that runs code; diamond = a gateway (`glyph: x | plus`); circle = an
+// event (`thick: true` for an end). Options: dash, double, marker (mi | loop | sub | pause), terminal.
+// panel = a cut-corner plate, for a state something rests in.
+// Used by the agent-graph style (course/diagrams/build.py KINDS); any spec may use it.
+//
+// Live blocks: a node with `live: {motion, period, level}` (build.py sets it from `kind: state`) is drawn as an
+// energy block: a gradient fill with scan lines, a halo, a light that runs round the outline and five energy
+// cells. `motion` says what the state is doing and `period` (seconds) how fast; see the table in
+// .claude/skills/course-slide-diagrams/references/live-states.md. The motion runs on its own clock
+// (window.LIVE_T, set by player.js) so it keeps going after the build has finished. Without that clock it
+// uses the timeline's t, so a still frame is still a pure function of t.
+(function () {
+  const S = window.SPEC;
+  const nodes = (S.nodes || []).filter((n) => n.shape);
+  if (!nodes.length) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const TAU = Math.PI * 2, rnd = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const panel = (x, y, w, h, c) => `M${x},${y + h / 2} V${y + c} L${x + c},${y} H${x + w} V${y + h - c} L${x + w - c},${y + h} H${x} Z`;
+  const pillPath = (x, y, w, h) => `M${x + h / 2},${y} H${x + w - h / 2} A${h / 2},${h / 2} 0 0 1 ${x + w - h / 2},${y + h} H${x + h / 2} A${h / 2},${h / 2} 0 0 1 ${x + h / 2},${y} Z`;
+  // An energy block. Returns its markup and the function that draws it at live time tau.
+  function liveBlock(n, d, colour, fill) {
+    const L = n.live, id = "lv-" + n.id, { x, y, w, h } = n, ink = S.tokens.ink, N = 5, cw = 15, cg = 5;
+    const c0 = x + w / 2 - (N * cw + (N - 1) * cg) / 2, cy = y + h - 16;
+    let cells = "";
+    for (let i = 0; i < N; i++) cells += `<rect class="cell" x="${c0 + i * (cw + cg)}" y="${cy}" width="${cw}" height="4.5" rx="1.5" fill="${colour}"/>`;
+    const html = `<defs><clipPath id="${id}-c"><path d="${d}"/></clipPath>` +
+      `<linearGradient id="${id}-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${colour}" stop-opacity="0.04"/><stop offset="1" stop-color="${colour}" stop-opacity="0.5"/></linearGradient>` +
+      `<linearGradient id="${id}-s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${colour}" stop-opacity="0"/><stop offset="0.5" stop-color="${ink}" stop-opacity="0.16"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></linearGradient>` +
+      `<pattern id="${id}-p" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="1.1" fill="${colour}" fill-opacity="0.2"/></pattern></defs>` +
+      `<g class="jit"><path d="${d}" fill="${fill}"/>` +
+      `<g clip-path="url(#${id}-c)"><rect class="lvl" x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id}-g)"/><rect class="scan" x="${x}" y="${y - 6}" width="${w}" height="${h + 12}" fill="url(#${id}-p)"/><rect class="swp" x="${x}" y="${y}" width="46" height="${h}" fill="url(#${id}-s)" opacity="0"/></g>` +
+      `<path class="halo" d="${d}" fill="none" stroke="${colour}" stroke-width="9" stroke-linejoin="round"/>` +
+      `<path class="line" d="${d}" fill="none" stroke="${colour}" stroke-width="2.8" stroke-linejoin="round"/>` +
+      `<path class="spark" d="${d}" pathLength="100" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round" opacity="0"/>${cells}</g>`;
+    const draw = (g, tau) => {
+      const el = g._live || (g._live = { jit: g.querySelector(".jit"), lvl: g.querySelector(".lvl"), scan: g.querySelector(".scan"), swp: g.querySelector(".swp"),
+        halo: g.querySelector(".halo"), line: g.querySelector(".line"), spark: g.querySelector(".spark"), cells: [...g.querySelectorAll(".cell")] });
+      const p = L.period || 2, ph = (((tau / p) % 1) + 1) % 1, lap = (((tau / (p * 2)) % 1) + 1) % 1, wave = 0.5 - 0.5 * Math.cos(ph * TAU);
+      const e = Math.min(1, ph / 0.82), level = L.level ?? 3;  // e: a sweep that holds its end for a moment
+      let lvl = 1, lvlX = 0, fillO = 0.6, halo = 0.12, lineO = 1, dash = "", spark = null, sweep = null, scan = 0, jx = 0;
+      let lit = (i) => (i < level ? 0.9 : 0.12);
+      switch (L.motion) {
+        case "breathe":   // at rest: no light runs, the fill rises and falls slowly
+          fillO = 0.22 + 0.33 * wave; halo = 0.04 + 0.16 * wave; lit = (i) => (i < level ? 0.4 + 0.5 * wave : 0.12); break;
+        case "charge":    // coming up: energy fills from the left, the cells count up
+          lvl = 1 - Math.pow(1 - e, 2); fillO = 0.95; halo = 0.08 + 0.26 * e; spark = { n: 1, len: 14, dir: 1 }; sweep = lvl; lit = (i) => (i < Math.ceil(e * N) ? 0.95 : 0.12); break;
+        case "run":       // working: full, bright, two lights lap the outline, the scan lines scroll
+          fillO = 0.78 + 0.22 * wave; halo = 0.16 + 0.2 * wave; spark = { n: 2, len: 10, dir: 1 }; sweep = ph; scan = (tau * 14) % 6; lit = (i) => (i === Math.floor(ph * N) ? 1 : 0.6); break;
+        case "drain":     // going down: energy leaves to the left, the cells count down
+          lvl = 1 - e * e; fillO = 0.9; halo = 0.05 + 0.22 * (1 - e); spark = { n: 1, len: 9, dir: -1 }; lit = (i) => (i < Math.ceil((1 - e) * N) ? 0.95 : 0.12); break;
+        case "rewind":    // going back: three short lights run the other way round
+          fillO = 0.55; halo = 0.12 + 0.1 * wave; spark = { n: 3, len: 5, dir: -1 }; sweep = 1 - ph; lit = (i) => (i === N - 1 - Math.floor(ph * N) ? 1 : 0.2); break;
+        case "glitch": {  // broken: a split outline that jumps now and then (under one flash a second)
+          const k = Math.floor(tau / p), hit = rnd(k) < 0.35;
+          dash = "14 5 3 5"; fillO = 0.5; lvl = hit ? 0.2 + 0.6 * rnd(k + 3) : 0.3; lvlX = hit ? 0.4 * rnd(k + 5) : 0; lineO = hit ? 0.55 : 1; halo = hit ? 0.3 : 0.08; jx = hit ? (rnd(k + 9) - 0.5) * 10 : 0;
+          lit = (i) => (i === 0 ? (Math.floor(tau) % 2 ? 0.95 : 0.3) : 0.1); break;
+        }
+        case "dissolve":  // going away: the outline breaks into dashes that drift apart and fade
+          dash = `7 ${(3 + ph * 14).toFixed(1)}`; lineO = 1 - 0.6 * ph; fillO = 0.5 * (1 - ph); halo = 0.1 * (1 - ph); lit = (i) => (i < 1 ? 1 - ph : 0.1); break;
+      }
+      el.lvl.setAttribute("x", x + lvlX * w); el.lvl.setAttribute("width", Math.max(0, lvl * w)); el.lvl.setAttribute("opacity", fillO);
+      el.scan.setAttribute("transform", `translate(0,${scan.toFixed(2)})`);
+      el.swp.setAttribute("opacity", sweep === null ? 0 : 1); if (sweep !== null) el.swp.setAttribute("x", x - 46 + sweep * (w + 46));
+      el.halo.setAttribute("stroke-opacity", halo.toFixed(3)); el.line.setAttribute("stroke-opacity", lineO); el.line.setAttribute("stroke-dasharray", dash);
+      el.spark.setAttribute("opacity", spark ? 0.95 : 0);
+      if (spark) { el.spark.setAttribute("stroke-dasharray", `${spark.len} ${100 / spark.n - spark.len}`); el.spark.setAttribute("stroke-dashoffset", (-spark.dir * lap * 100).toFixed(2)); }
+      el.jit.setAttribute("transform", jx ? `translate(${jx.toFixed(1)},0)` : "");
+      el.cells.forEach((c, i) => c.setAttribute("opacity", lit(i).toFixed(2)));
+    };
+    return { html, draw };
+  }
+  const hex = (x, y, w, h, k) => `M${x},${y + h / 2} L${x + k},${y} H${x + w - k} L${x + w},${y + h / 2} L${x + w - k},${y + h} H${x + k} Z`;
+  (function wait() {
+    if (!window.READY) return setTimeout(wait, 30);
+    const stage = document.getElementById("stage");
+    const layer = document.createElementNS(NS, "g");
+    stage.insertBefore(layer, stage.querySelector("g"));
+    const items = nodes.map((n) => {
+      const colour = S.tokens[n.role || "ink"] || S.tokens.ink;
+      const cx = n.x + n.w / 2, cy = n.y + n.h / 2, sw = n.shapeStroke || 3;
+      const k = Math.min(n.h * 0.36, n.w * 0.2);
+      const fill = n.shapeFill || "none", tint = n.tint === undefined || n.tint === true ? 0.1 : n.tint;
+      const dash = n.dash ? ' stroke-dasharray="10 7" stroke-linecap="round"' : "";
+      const g = document.createElementNS(NS, "g");
+      g.setAttribute("opacity", "0");
+      let html = "", draw = null;
+      const outline = (d, w = sw, extra = "") => `<path d="${d}" fill="${fill}"/><path d="${d}" fill="${colour}" fill-opacity="${tint}" stroke="${colour}" stroke-width="${w}" stroke-linejoin="round"${dash}${extra}/>`;
+      if (n.shape === "circle") {
+        // an event (BPMN): a thin ring starts a run, a thick ring ends one
+        const r = Math.min(n.w, n.h) / 2;
+        html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${colour}" fill-opacity="${tint}" stroke="${colour}" stroke-width="${n.thick ? sw * 2.2 : sw}"/>`;
+      } else if (n.shape === "diamond") {
+        // a gateway (BPMN): control flow that the edges decide, not a block that runs code
+        const d = `M${n.x},${cy} L${cx},${n.y} L${n.x + n.w},${cy} L${cx},${n.y + n.h} Z`;
+        html += outline(d);
+        if (n.double) { const i = 7; html += `<path d="M${n.x + i},${cy} L${cx},${n.y + i} L${n.x + n.w - i},${cy} L${cx},${n.y + n.h - i} Z" fill="none" stroke="${colour}" stroke-opacity="0.6" stroke-width="1.6" stroke-linejoin="round"/>`; }
+        const q = Math.min(n.w, n.h) * (n.double ? 0.15 : 0.19);
+        const mark = n.glyph === "x" ? `M${cx - q},${cy - q} L${cx + q},${cy + q} M${cx + q},${cy - q} L${cx - q},${cy + q}`
+          : n.glyph === "plus" ? `M${cx - q * 1.25},${cy} H${cx + q * 1.25} M${cx},${cy - q * 1.25} V${cy + q * 1.25}` : "";
+        if (mark) html += `<path d="${mark}" fill="none" stroke="${colour}" stroke-width="${Math.max(2.4, sw)}" stroke-linecap="round"/>`;
+      } else {
+        const outer = n.shape === "pill" ? pillPath(n.x, n.y, n.w, n.h)
+          : n.shape === "panel" ? panel(n.x, n.y, n.w, n.h, Math.min(18, n.h * 0.22))
+          : hex(n.x, n.y, n.w, n.h, k);
+        if (n.live) { const b = liveBlock(n, outer, colour, fill); html += b.html; draw = b.draw; }
+        else html += outline(outer);
+        if (n.double && n.shape !== "pill") {
+          const i = 7;
+          html += `<path d="${hex(n.x + i * 1.3, n.y + i, n.w - i * 2.6, n.h - i * 2, Math.max(4, k - i * 0.6))}" fill="none" stroke="${colour}" stroke-opacity="0.55" stroke-width="1.6" stroke-linejoin="round"/>`;
+        }
+        // Activity markers (BPMN), bottom centre: mi = runs once per item, loop = retries, sub = a nested
+        // workflow, pause = waits for a person.
+        const my = n.y + n.h - 11, m = (d) => `<path d="${d}" fill="none" stroke="${colour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        if (n.marker === "mi") html += m(`M${cx - 6},${my - 5} V${my + 5} M${cx},${my - 5} V${my + 5} M${cx + 6},${my - 5} V${my + 5}`);
+        if (n.marker === "pause") html += m(`M${cx - 3.5},${my - 5} V${my + 5} M${cx + 3.5},${my - 5} V${my + 5}`);
+        if (n.marker === "sub") html += m(`M${cx - 6},${my - 6} H${cx + 6} V${my + 6} H${cx - 6} Z M${cx - 3},${my} H${cx + 3} M${cx},${my - 3} V${my + 3}`);
+        if (n.marker === "loop") html += m(`M${cx + 5},${my - 2} A5.5,5.5 0 1 0 ${cx + 4},${my + 4} M${cx + 5},${my - 6} V${my - 2} H${cx + 1}`);
+        // A terminal block (nothing follows it) carries the end event's thick ring on its far point.
+        if (n.terminal) html += `<circle cx="${n.x + n.w}" cy="${cy}" r="8" fill="${S.tokens.bg && !/,\s*0\)$/.test(S.tokens.bg) ? S.tokens.bg : "#071624"}" stroke="${colour}" stroke-width="5"/>`;
+      }
+      g.innerHTML = html;
+      layer.appendChild(g);
+      return { g, at: n.at || 0, cx, cy, draw };
+    });
+    const base = window.renderAt;
+    window.renderAt = (t) => {
+      base(t);
+      items.forEach((it) => {
+        const f = Math.max(0, Math.min(1, (t - it.at) / 0.35)), e = 1 - Math.pow(1 - f, 3), s = 0.86 + 0.14 * e;
+        it.g.setAttribute("opacity", e);
+        it.g.setAttribute("transform", `translate(${it.cx},${it.cy}) scale(${s}) translate(${-it.cx},${-it.cy})`);
+        if (it.draw && f > 0) it.draw(it.g, (window.LIVE_T ?? t) - it.at);
+      });
+    };
+    const q = new URLSearchParams(location.search);
+    window.renderAt(q.has("t") ? +q.get("t") : window.DURATION - 0.01);
+  })();
+})();
+
+// Icons for course diagrams, drawn over the engine's output (the engine itself is unchanged).
+// A node with `icon: <name>` gets a generic line icon from course/diagrams/icons/<name>.svg inside a small
+// hexagon badge at its left edge, in the node's role colour, fading in with the node. Optional: iconR (hexagon
+// radius, default 21), iconSize (default 22), iconPad (default 12), iconAt: inside | corner (default: inside when
+// the centred label leaves room, else on the box's top-left corner).
+// Generic glyphs only: no product logos (design-system/README.md §6).
+(function () {
+  const S = window.SPEC, I = window.ICONS || {};
+  const nodes = (S.nodes || []).filter((n) => n.icon && I[n.icon]);
+  if (!nodes.length) return;
+  const NS = "http://www.w3.org/2000/svg";
+  (function wait() {
+    if (!window.READY) return setTimeout(wait, 30);
+    const stage = document.getElementById("stage");
+    const items = nodes.map((n) => {
+      // The icon sits in a small hexagon (flat top and bottom, points left and right), outlined in the
+      // node's role colour with a faint fill: the deck's hexagonal panel motif at badge size.
+      let R = n.iconR || 21, size = n.iconSize || 22, pad = n.iconPad ?? 12;
+      let cx = n.x + pad + R, cy = n.y + n.h / 2;
+      // Fit: the label is centred in the box. If the badge would touch it, the badge moves to the
+      // box's top-left corner, straddling the border, where a centred label never reaches.
+      const fs = (n.size || 27) * (S.fontScale || 1);
+      const widest = [n.label || "", ...(n.small || []), ...(n.lines || [])].reduce((m, t, i) => Math.max(m, String(t).length * (i ? 0.52 * 15 : 0.56 * fs)), 0);
+      const labelLeft = n.x + n.w / 2 - widest / 2;
+      if (n.iconAt === "corner" || (n.iconAt !== "inside" && n.labelPos !== "top" && labelLeft < cx + R + 8)) {
+        R = n.iconR || 17; size = n.iconSize || 18; cx = n.x + 6; cy = n.y + 4;
+      }
+      const colour = S.tokens[n.labelRole || n.role || "ink"] || S.tokens.ink;
+      const g = document.createElementNS(NS, "g");
+      g.setAttribute("opacity", "0");
+      const h = R * 0.866, hex = `M${cx - R},${cy} L${cx - R / 2},${cy - h} H${cx + R / 2} L${cx + R},${cy} L${cx + R / 2},${cy + h} H${cx - R / 2} Z`;
+      // A ring leaves the badge every few seconds on the live clock: the block is switched on.
+      g.innerHTML = `<path class="ring" d="${hex}" fill="none" stroke="${colour}" stroke-width="1.6" opacity="0"/><path d="${hex}" fill="${S.tokens.bg && !/rgba\(.*,\s*0\)$/.test(S.tokens.bg) ? S.tokens.bg : "#071624"}" /><path d="${hex}" fill="${colour}" fill-opacity="0.16" stroke="${colour}" stroke-width="1.8" stroke-linejoin="round"/>` +
+        `<g transform="translate(${cx - size / 2},${cy - size / 2}) scale(${size / 24})" fill="none" stroke="${colour}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[n.icon]}</g>`;
+      stage.appendChild(g);
+      return { g, at: (n.at || 0) + 0.15, ring: g.querySelector(".ring"), cx, cy, phase: (stage.childElementCount * 0.29) % 1 };
+    });
+    const base = window.renderAt;
+    window.renderAt = (t) => {
+      base(t);
+      const tau = window.LIVE_T ?? t;
+      items.forEach((it) => {
+        it.g.setAttribute("opacity", Math.max(0, Math.min(1, (t - it.at) / 0.3)));
+        const ph = (((tau / 3.6 + it.phase) % 1) + 1) % 1, k = Math.min(1, ph / 0.45), s = 1 + 0.55 * k;
+        it.ring.setAttribute("opacity", (0.7 * (1 - k)).toFixed(2));
+        it.ring.setAttribute("transform", `translate(${it.cx},${it.cy}) scale(${s.toFixed(3)}) translate(${-it.cx},${-it.cy})`);
+      });
+    };
+    window.renderAt(new URLSearchParams(location.search).has("t") ? +new URLSearchParams(location.search).get("t") : window.DURATION - 0.01);
+  })();
+})();
+
+// Energy lines for course diagrams, drawn in place of the engine's own edge strokes (the engine is unchanged).
+// build.py sets every edge's engine width to 0 and keeps the real one in `lineWidth`; this file draws the edge
+// on the engine's own guide path, so the route is exactly the one route_edges() chose:
+//   - a clean light line with a soft halo, drawn on over the edge's `at` / `dur` like the engine's line
+//   - a notched arrowhead (and a tail for `bidir`)
+//   - pulses of light that travel from source to target once the line is drawn. They run on the live clock
+//     (window.LIVE_T, see player.js), so the path stays alive while the slide is on screen.
+// Per edge: `pulse: false` switches the pulses off; `pulseSpeed` is px per second (default 80).
+(function () {
+  const S = window.SPEC, edges = S.edges || [];
+  if (!edges.length) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+  (function wait() {
+    if (!window.READY) return setTimeout(wait, 30);
+    const guides = [...document.querySelectorAll('#stage path[stroke="none"][fill="none"]')];
+    if (guides.length !== edges.length) { console.warn("energy.js: guide paths do not match edges; lines not drawn"); return; }
+    const items = edges.map((e, i) => {
+      const guide = guides[i], d = guide.getAttribute("d"), len = guide.getTotalLength();
+      const colour = S.tokens[e.role] || e.role || S.tokens.ink, ink = S.tokens.ink, lw = (e.lineWidth ?? 3) * 0.85;
+      const head = (at, back) => {
+        const p = guide.getPointAtLength(at), q = guide.getPointAtLength(Math.max(0, Math.min(len, at + (back ? 6 : -6))));
+        const a = (Math.atan2(p.y - q.y, p.x - q.x) * 180) / Math.PI;
+        return `<path class="head" d="M2,0 L-12,-6.5 L-8,0 L-12,6.5 Z" transform="translate(${p.x},${p.y}) rotate(${a})" fill="${colour}" opacity="0"/>`;
+      };
+      const n = Math.max(1, Math.round(len / 150)), gap = len / n, dash = Math.min(12, gap * 0.3);
+      const g = document.createElementNS(NS, "g");
+      g.innerHTML = `<path class="halo" d="${d}" fill="none" stroke="${colour}" stroke-opacity="0.16" stroke-width="${lw + 6}" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path class="line" d="${d}" fill="none" stroke="${colour}" stroke-width="${lw}" stroke-linecap="round" stroke-linejoin="round"/>` +
+        (e.pulse === false ? "" : `<path class="pulse" d="${d}" fill="none" stroke="${ink}" stroke-width="${lw}" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${(gap - dash).toFixed(1)}" opacity="0"/>`) +
+        (e.head !== false ? head(len, false) : "") + (e.bidir ? head(0, true) : "");
+      guide.parentNode.insertBefore(g, guide);
+      const heads = [...g.querySelectorAll(".head")];
+      return { halo: g.querySelector(".halo"), line: g.querySelector(".line"), pulse: g.querySelector(".pulse"), head: e.head !== false ? heads[0] : null,
+        tail: e.bidir ? heads[heads.length - 1] : null, len, gap, at: e.at ?? 0, dur: e.dur ?? 0.5, speed: e.pulseSpeed || 80, phase: (i * 0.37) % 1 };
+    });
+    const base = window.renderAt;
+    window.renderAt = (t) => {
+      base(t);
+      const tau = window.LIVE_T ?? t;
+      items.forEach((it) => {
+        const p = ease(it.dur <= 0 ? (t >= it.at ? 1 : 0) : clamp((t - it.at) / it.dur)), drawn = `${(it.len * p).toFixed(1)} ${(it.len + 4).toFixed(1)}`;
+        it.line.setAttribute("stroke-dasharray", drawn); it.halo.setAttribute("stroke-dasharray", drawn);
+        it.line.setAttribute("opacity", p > 0 ? 1 : 0); it.halo.setAttribute("opacity", p > 0 ? 1 : 0);
+        if (it.head) it.head.setAttribute("opacity", clamp((t - it.at - it.dur * 0.85) / (it.dur * 0.15 || 0.01)));
+        if (it.tail) it.tail.setAttribute("opacity", clamp((t - it.at) / (it.dur * 0.15 || 0.01)));
+        if (it.pulse) {
+          it.pulse.setAttribute("opacity", 0.9 * clamp((t - it.at - it.dur) / 0.3));
+          it.pulse.setAttribute("stroke-dashoffset", (-(((tau * it.speed) / it.gap + it.phase) % 1) * it.gap).toFixed(1));
+        }
+      });
+    };
+    const q = new URLSearchParams(location.search);
+    window.renderAt(q.has("t") ? +q.get("t") : window.DURATION - 0.01);
+  })();
+})();
+
+// Slide player for a built sketch diagram. The engine draws a pure function of
+// time, window.renderAt(t); this file only decides which t to draw.
+//   postMessage {sketch:"play"} -> run once from t=0, then hold the last frame
+//   postMessage {sketch:"end"}  -> draw the last frame (going back to a slide)
+//   postMessage {sketch:"stop"} -> draw the last frame and stop every clock (leaving a slide, print)
+// A spec with live blocks (window.SPEC.live, see shapes.js) keeps a second clock, window.LIVE_T, running
+// after "play" and "end", so the blocks stay alive while the slide is on screen. "stop" ends it, and the
+// browser pauses requestAnimationFrame by itself while the tab is hidden.
+//   ?loop in the URL            -> standalone preview that loops
+// Without a message the page shows the last frame, so print and the capture
+// lint see the finished diagram.
+(function () {
+  let raf = 0;
+  const ready = () => new Promise((r) => { (function w() { window.READY ? r() : setTimeout(w, 30); })(); });
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const live = !!(window.SPEC && window.SPEC.live);
+  async function play(loop, atEnd) {
+    await ready();
+    cancelAnimationFrame(raf);
+    delete window.LIVE_T;
+    if (still) { window.renderAt(window.DURATION - 0.01); return; }
+    const t0 = performance.now() - (atEnd ? window.DURATION * 1000 : 0);
+    (function tick(now) {
+      let t = (now - t0) / 1000;
+      const done = !loop && t >= window.DURATION;
+      // The live clock draws every display frame, like the build. A cap on the frame rate here made the
+      // pulses and state blocks step visibly (25 frames a second on a 100 Hz screen) once the build ended.
+      if (live) window.LIVE_T = t;
+      if (loop) t %= window.DURATION;
+      window.renderAt(Math.min(t, window.DURATION - 0.01));
+      if (loop || !done || live) raf = requestAnimationFrame(tick);
+    })(performance.now());
+  }
+  async function stop() { await ready(); cancelAnimationFrame(raf); delete window.LIVE_T; window.renderAt(window.DURATION - 0.01); }
+  async function end() { if (live && !still) return play(false, true); return stop(); }
+  addEventListener("message", (e) => {
+    if (!e.data) return;
+    if (e.data.sketch === "play") play(false);
+    if (e.data.sketch === "end") end();
+    if (e.data.sketch === "stop") stop();
+  });
+  // Keep deck navigation working when a click put focus inside the iframe.
+  addEventListener("keydown", (e) => { if (parent !== window) parent.postMessage({ sketchKey: e.key }, "*"); });
+  if (new URLSearchParams(location.search).has("loop")) play(true);
+})();
+</script>
+</body></html>

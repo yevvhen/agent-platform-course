@@ -1,0 +1,5 @@
+# Set by the app-of-apps from tailscale.prefix and tailscale.expose in apps/values.yaml.
+# Each entry becomes https://<prefix>-<name>.<your-tailnet>.ts.net, served by a proxy pod the operator starts.
+prefix: agent-platform-course
+expose: []
+#  - { name: kagent, namespace: kagent, service: kagent-controller, port: 8083 }

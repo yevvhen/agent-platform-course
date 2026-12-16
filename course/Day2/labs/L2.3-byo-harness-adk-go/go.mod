@@ -1,4 +1,3 @@
-// UNTESTED draft 2026-11-15 — kagent v1.0.1 / agentgateway v1.7.0 (GA candidate, pending approval)
 module example.invalid/day2-adk-byo
 
 go 1.27.5

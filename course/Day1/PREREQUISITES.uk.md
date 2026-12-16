@@ -84,6 +84,8 @@ kind delete cluster --name platform                             # the images sta
 
 Codespace зупиняється, коли простоює. Коли він стартує знову, kind-кластер теж запускається знову; дайте йому кілька хвилин. 4-ядерний Codespace вичерпує безкоштовну особисту квоту GitHub Codespaces (120 core-hours) приблизно за 30 годин на місяць; зупиняйте його, коли закінчили (**Codespaces → Stop**).
 
+Якщо pod у Codespace не стартує, а в його події написано `permission denied` (наприклад `exec: "/usr/bin/tini": stat /usr/bin/tini: permission denied` у namespace `argocd`, де тоді немає і Secret `argocd-redis`), то диск Docker у Codespace має default ACL, який забирає біт виконання з розпакованих образів, і стартують лише контейнери, що працюють від root. `task up` виправляє це перед створенням кластера (`course/platform/bootstrap/docker-host-fix.sh`). Для кластера, створеного до 14 грудня 2026: `git pull`, потім `task docker-host-fix`; pod-и, що падали, стартують під час наступного перезапуску. Якщо деякі все ще падають: `task down` і `task up`.
+
 ## Що встановлювати **не** треба
 
 ArgoCD, Keycloak, Gitea, CloudNativePG, Agent Substrate, kagent і agentgateway встановлює **сама Platform** у День 1. Не ставте жоден із них вручну.

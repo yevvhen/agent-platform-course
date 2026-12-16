@@ -1,0 +1,23 @@
+# Virtual keys: nothing passes the Gateway without a key the Gateway itself issued. The keys are in the
+# Secret {{ .Values.virtualKeys.secretName }} (one entry per client, made in the cluster by the sso-secrets Job, never in Git).
+# A client's copy is in kagent/{{ .Values.virtualKeys.clientSecret }}; a ModelConfig or a RemoteMCPServer names it, and kagent's
+# egress gateway adds it to the request, so the key never enters a sandbox. A virtual key opens the
+# Gateway only: the provider keys stay in the llm-secret Secrets.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: virtual-keys
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: agentgateway-proxy
+  traffic:
+    apiKeyAuthentication:
+      mode: Strict
+      secretRef:
+        name: {{ .Values.virtualKeys.secretName }}
+      # OpenAI clients send "Authorization: Bearer <key>", Anthropic clients (the Claude Harness) "x-api-key".
+      location:
+        expression: 'default(request.headers["x-api-key"], request.headers["authorization"].stripPrefix("Bearer "))'

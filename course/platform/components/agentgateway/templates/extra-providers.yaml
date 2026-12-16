@@ -1,0 +1,60 @@
+{{- range .Values.extraProviders }}
+# Provider "{{ .name }}" beside the default one. Two models on the same listener: its default model by its
+# exact name, and any other of its models as "{{ .name }}/<model>" (the prefix is removed before the call).
+# The key lives only in the Secret {{ .secretName }} (key "Authorization"), written by bootstrap.sh.
+# An Agent chooses this provider with modelConfig.name: {{ .name }}-model-config.
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: {{ .name }}
+  namespace: agentgateway-system
+  annotations:
+    platform/provider: {{ .name }}
+spec:
+  {{- include "agw.llmParent" $ | nindent 2 }}
+  match:
+    model: {{ .model | quote }}
+  {{- include "agw.provider" . | nindent 2 }}
+  policies:
+    auth:
+      secretRef:
+        name: {{ .secretName }}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: {{ .name }}-any
+  namespace: agentgateway-system
+  annotations:
+    platform/provider: {{ .name }}
+spec:
+  {{- include "agw.llmParent" $ | nindent 2 }}
+  match:
+    model: "{{ .name }}/*"
+  {{- include "agw.provider" . | nindent 2 }}
+  policies:
+    auth:
+      secretRef:
+        name: {{ .secretName }}
+    transformations:
+      - field: model
+        expression: 'llmRequest.model.stripPrefix("{{ .name }}/")'
+---
+# kagent speaks the OpenAI chat API to the gateway for every provider, so the provider here is OpenAI.
+# The Secret holds a virtual key of the gateway, not the provider's key.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: {{ .name }}-model-config
+  namespace: kagent
+spec:
+  provider: OpenAI
+  model: {{ .model | quote }}
+  stream: true
+  apiKeySecret: {{ $.Values.virtualKeys.clientSecret }}
+  apiKeySecretKey: {{ .name }}
+  openAI:
+    baseUrl: {{ $.Values.gatewayUrl }}/v1
+    apiFormat: {{ $.Values.model.apiFormat }}
+{{- end }}

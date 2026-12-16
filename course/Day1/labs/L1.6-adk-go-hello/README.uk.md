@@ -1,36 +1,54 @@
-# L1.6 — Той самий агент на ADK Go
+# L1.6 — Той самий агент на ADK Go (необов'язково)
 
 > Переклад з `README.md` (англійською). Версії, команди та код ідентичні.
 
-Pins: kagent `v1.0.1` / agentgateway `v1.8.1` / fork `v1.0.1`; kind `v0.33.0` + вузол `v1.37.0`. English: [README.md](README.md).
-
-> **Роль: без змін, необов'язкова.** Це останній пункт Day 1, і жоден пізніший Day від неї не залежить. Їй потрібен лише доступний gateway: gateway вашої Platform через port-forward або standalone gateway з L1.3 Частина A. Код використовує ADK Go `v2.9.1` — версію курсу для власного ADK-коду; kagent v1.0.1 лінкує `v2.6.0` для свого керованого harness.
+English: [README.md](README.md). Потрібно: [L1.1](../L1.1-kind-cluster/README.uk.md), Go `1.27.5` або новіший. Жоден наступний Day не залежить від цієї лаби.
 
 ## Мета
-Написати hello-агента кодом на ADK Go (`google.golang.org/adk/v2 v2.9.1`, Go `1.27.5`), спрямованого на gateway. Та сама форма, що в L1.4: модель, prompt, один tool, без ключа провайдера в процесі.
+
+Написати hello-агента як код на ADK Go (`google.golang.org/adk/v2 v2.9.1`) і запустити його на своїй машині проти gateway Platform: модель, prompt, один tool і жодного ключа провайдера в процесі.
 
 ## Навіщо
-YAML `Agent` покриває типовий випадок. Коли потрібен код (власні tools, workflow-графи, свій runtime), використовують ADK Go, а на Day 2 запускають його як `byo` Harness. На Go ADK також побудований власний runtime kagent (`kagent.runtime=adk-go`).
+
+YAML `Agent` покриває типовий випадок. Коли потрібен код (власні tools, workflow graphs, власний runtime), ви пишете його на ADK Go, а на Day 2 запускаєте цей код на Platform як `byo` Harness. Власний runtime kagent побудований на тому самому ADK.
 
 ## Кроки
-1. Прочитайте [main.go](main.go) і [go.mod](go.mod).
-2. Завантажте залежності: `go mod tidy` (потрібна мережа; створює `go.sum`).
-3. Зробіть gateway досяжним:
-   - Standalone (L1.3 A): `export OPENAI_BASE_URL=http://localhost:4000/v1`
-   - Kubernetes (L1.3 B): `kubectl -n agentgateway-system port-forward svc/agentgateway-proxy 8090:80 &`, потім `export OPENAI_BASE_URL=http://localhost:8090/v1`
-4. Запуск: `go run . console` і спитайте «Tell me about the cluster named kagent».
-5. Порівняйте: що YAML `Agent` дав такого, чого немає в цьому коді (Session, snapshot, sandbox)?
+
+1. Прочитайте [main.go](main.go): `openaimodel.ClientConfig.BaseURL` спрямовує клієнт OpenAI на gateway, а `functiontool.New` перетворює функцію Go на tool.
+2. Зробіть gateway доступним зі своєї машини і візьміть virtual key ([L1.3](../L1.3-agentgateway/README.uk.md)):
+   ```bash
+   kubectl --context kind-platform port-forward -n agentgateway-system svc/agentgateway-proxy 8081:80 &
+   export OPENAI_BASE_URL=http://127.0.0.1:8081/v1
+   export OPENAI_API_KEY="$(kubectl --context kind-platform get secret agentgateway-virtual-keys -n kagent -o jsonpath='{.data.default}' | base64 -d)"
+   export OPENAI_MODEL="$(kubectl --context kind-platform get modelconfig default-model-config -n kagent -o jsonpath='{.spec.model}')"
+   ```
+   `OPENAI_API_KEY` — це лише назва, яку читає клієнт OpenAI. Значення — virtual key від gateway, а не ключ провайдера.
+3. Запустіть і запитайте про кластер:
+   ```bash
+   go run . console
+   ```
+   Введіть `Tell me about the cluster named kagent`. Вихід — Ctrl-D.
+4. Зупиніть port-forward: `kill %1`.
+5. Порівняйте з L1.4: що дав вам об'єкт `Agent`, чого немає в цієї програми? (Session з історією, snapshot, sandbox, trace, пов'язаний із Session.)
 
 ## Очікуваний вивід
-Інтерактивна консоль; модель викликає `describe_cluster` і відповідає однорядковим підсумком.
+
+```
+User -> Tell me about the cluster named kagent
+Agent -> The cluster **kagent** has 1 control-plane node, is a kind cluster, and uses gVisor workers.
+```
+
+Факти у відповіді походять із tool `describe_cluster`, а не з моделі.
 
 ## Checkpoint
-Консоль відповідає з використанням виводу tool `describe_cluster`, а лог gateway (або факт, що у вас немає ключа) підтверджує запит.
+
+Консоль відповідає текстом із `describe_cluster`, і ви не експортували жодного ключа провайдера.
 
 ## Усунення проблем
-| Симптом | Рішення |
+
+| Симптом | Що робити |
 |---|---|
-| `set OPENAI_BASE_URL...` | Експортуйте (крок 3) |
-| `go: ... requires go >= 1.26.6` | Оновіть Go; `GOTOOLCHAIN` може завантажити потрібну |
-| Відсутні записи go.sum | `go mod tidy` |
-| 401 | У gateway немає ключа: перевірте L1.3 |
+| `set OPENAI_BASE_URL ...` або `set OPENAI_MODEL ...` | Експортуйте змінні кроку 2 в тому самому терміналі |
+| HTTP 401 | `OPENAI_API_KEY` порожній або це не virtual key цього кластера; повторіть крок 2 |
+| `connection refused` | Port-forward із кроку 2 не працює |
+| `go: go.mod requires go >= 1.27.5` | Встановіть Go `1.27.5` або новіший ([L1.0](../L1.0-tools/README.uk.md)) |

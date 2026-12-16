@@ -1,0 +1,116 @@
+# Builds the MCP servers the Platform runs beside its own components as the course's own images, and
+# publishes them to GHCR:
+#   ghcr.io/<owner>/agent-platform-course/gitea-mcp    gitea.com/gitea/gitea-mcp           (Gitea)
+#   ghcr.io/<owner>/agent-platform-course/argocd-mcp   github.com/argoproj-labs/mcp-for-argocd  (Argo CD)
+# Each source is cloned at a fixed tag and checked against its commit; the upstream Dockerfile is used as it is.
+# The Platform runs an image by digest (images.giteaMcp, images.argocdMcp in course/platform/platform-lock.json):
+# take the reference the job summary prints. A new GHCR package is private: make it public once (package
+# settings) so a cluster can pull it without a secret.
+#
+# Source of truth: tools/public-repo/.github/workflows/mcp-images.yml in the course working repo.
+name: mcp-images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/mcp-images.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The commit is what the tag pointed at on 2026-12-11.
+          - image: gitea-mcp
+            repo: https://gitea.com/gitea/gitea-mcp.git
+            ref: v1.13.0
+            commit: 34ba56e9a95d3a59113a293f1263685c3986f37c
+            build_args: VERSION=v1.13.0
+          - image: argocd-mcp
+            repo: https://github.com/argoproj-labs/mcp-for-argocd.git
+            ref: v0.9.1
+            commit: 13fec7ff11c9aadd5b879e1a51592e51da7fd7f6
+            build_args: ""
+    steps:
+      - name: Clone ${{ matrix.image }} at ${{ matrix.ref }} and check the commit
+        env:
+          SRC_REPO: ${{ matrix.repo }}
+          SRC_REF: ${{ matrix.ref }}
+          SRC_COMMIT: ${{ matrix.commit }}
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --branch "$SRC_REF" "$SRC_REPO" src
+          got="$(git -C src rev-parse HEAD)"
+          [ "$got" = "$SRC_COMMIT" ] || { echo "tag $SRC_REF is $got, expected $SRC_COMMIT" >&2; exit 1; }
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name and tags
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/agent-platform-course/${{ matrix.image }}
+          tags: |
+            type=sha,format=short
+            type=raw,value=${{ matrix.ref }},enable=${{ github.ref == 'refs/heads/main' }}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.image }}
+            org.opencontainers.image.description=${{ matrix.image }} ${{ matrix.ref }}, built by the agent-platform-course from ${{ matrix.repo }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ matrix.ref }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: src
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: ${{ matrix.build_args }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+      - name: Digest-pinned reference
+        run: |
+          ref="ghcr.io/${{ github.repository_owner }}/agent-platform-course/${{ matrix.image }}@${{ steps.build.outputs.digest }}"
+          echo "IMAGE_REF=$ref"
+          {
+            echo "### ${{ matrix.image }} ${{ matrix.ref }}"
+            echo
+            echo "Use this in \`course/platform/platform-lock.json\` (\`images\`):"
+            echo
+            echo '```'
+            echo "$ref"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

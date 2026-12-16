@@ -1,0 +1,5 @@
+apiVersion: v2
+name: tailscale
+description: The Tailscale Add-on - one tailnet address per exposed Service
+type: application
+version: 0.1.0

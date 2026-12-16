@@ -1,0 +1,7 @@
+{{- /* Your own agents: every *.yaml file in this chart's custom/ folder is applied as it is (no Helm
+       templating, so "{{" in a prompt is safe). See custom/README.md. */}}
+{{- range $path, $_ := .Files.Glob "custom/*.yaml" }}
+---
+# Source: components/agents/{{ $path }}
+{{ $.Files.Get $path }}
+{{- end }}

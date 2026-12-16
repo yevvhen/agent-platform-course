@@ -1,0 +1,39 @@
+{{- if .Values.tailscale.enabled }}
+# The Tailscale Add-on (ADR-0003), optional: wave 1 the operator and its CRDs -> wave 8 one Ingress per
+# exposed Service. The OAuth client is the Secret tailscale/operator-oauth, written by bootstrap.sh.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "platform.meta" (dict "name" "tailscale-operator" "wave" 1) }}
+spec:
+  project: default
+  destination: { server: https://kubernetes.default.svc, namespace: tailscale }
+  source:
+    {{- include "platform.chart" .Values.charts.tailscaleOperator | nindent 4 }}
+    helm:
+      releaseName: tailscale-operator
+      valuesObject:
+        # oauth stays empty on purpose: the chart then mounts the Secret operator-oauth instead of making one.
+        operatorConfig:
+          hostname: {{ .Values.tailscale.prefix }}
+          defaultTags: [{{ .Values.tailscale.operatorTag | quote }}]
+          image:
+            pullPolicy: IfNotPresent
+        proxyConfig:
+          defaultTags: {{ .Values.tailscale.proxyTag | quote }}
+  {{- include "platform.sync" (dict "prune" true) | nindent 2 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "platform.meta" (dict "name" "tailscale" "wave" 8) }}
+spec:
+  project: default
+  destination: { server: https://kubernetes.default.svc, namespace: tailscale }
+  source:
+    {{- include "platform.path" (dict "root" . "path" "components/tailscale") | nindent 4 }}
+    helm:
+      valuesObject:
+        prefix: {{ .Values.tailscale.prefix }}
+        expose:
+          {{- toYaml .Values.tailscale.expose | nindent 10 }}
+  {{- include "platform.sync" (dict "prune" true) | nindent 2 }}
+{{- end }}

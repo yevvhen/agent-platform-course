@@ -185,6 +185,20 @@ _kagent/go/adk/pkg/agent/agent.go:479:10: cannot use ... (value of type *models.
 
 Запуски з `-tags adk_v26` і проти `main` використали scratch-копії цієї папки з перегенерованим `go.sum`.
 
+## 9a. Перевірка документа без запуску агента (2026-12-12)
+
+> : unit-тести, обидва режими на ноутбуці та режим MCP на Platform через agentgateway, де агент `agent-builder` зібрав із ним workflow-агента.
+
+Той самий бінарник має ще два режими (`cmd/workflow-agent/validator.go`). Обидва використовують власні registry, parser і graph builder цього harness на офлайн-моделі, тож документ, який пройшов перевірку, цей образ прийме на старті.
+
+| Режим | Команда | Що ви отримуєте |
+|---|---|---|
+| CLI | `workflow-agent validate FILE` | JSON із `valid` або `stage` (`parse`, `build`) і повідомленням рушія зі шляхом до поля; код виходу 1, якщо документ не валідний |
+| CLI, один хід | `workflow-agent validate -input "text" -reply "label" FILE` | ще й виконує один хід офлайн: `ran` перелічує вузли по порядку, `final` — останній текст. `-reply` змушує кожен виклик моделі відповісти цим текстом, що обирає маршрут |
+| MCP server | `workflow-agent mcp -addr :8080` | Streamable HTTP на `/mcp`, stateless, з tools `validate_agent_system`, `dry_run_agent_system` і `get_agent_system_reference` (формат на одній сторінці) |
+
+На Platform режим MCP працює як Deployment `workflow-validator` у `kagent`, за agentgateway (RemoteMCPServer `workflow-validator`). Він не викликає модель і нічого не досягає в мережі, тож документ, який називає `mcp_servers`, там падає з помилкою з'єднання.
+
 ## 10. Використання на Day 4 (L4.5)
 
 Шлях `course/harness/workflow-agent`. Учасник збирає image з checkout v1.0.1 (`KAGENT_SRC`, `./build-push.sh`), задає `IMAGE_REF`, запускає `./apply.sh` і спілкується з `workflow-agent`. Відкрите питання це registry: у Platform його немає, а ім'я image має працювати зсередини pod atelet (розділ 6). Щоб запустити **власний** документ: `WORKFLOW_DOCUMENT=path/to/doc.yaml ./build-push.sh` (вбудований, digest змінюється разом із документом) або `DOCUMENT_FILE=doc.yaml ./apply.sh` (ConfigMap, **не запускалось**). Спершу офлайн-перевірка: `go test ./...`. Скажіть у лабораторній, що гілка не upstream, шлях через controller (`workflowFrom`) це preview, а ця папка `ЧАСТКОВО ПЕРЕВІРЕНА` на Platform (один запуск, розділ 9).

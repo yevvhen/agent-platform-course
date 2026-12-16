@@ -1,19 +1,14 @@
-// Day 1 / L1.6 - ADK Go hello agent whose model calls go through agentgateway.
-// on 2026-12-09 (Go 1.27.5). A successful build is not a TESTED run.
-//
-// Derived from google/adk-go v2.5.0 examples/openai/completions/main.go (see demos/day1/adk-go/hello-via-gateway).
-// NOTE: kagent v1.0.1 go/go.mod links google.golang.org/adk/v2 v2.6.0 (observed) for its managed harness; the course's
-// own ADK code uses v2.9.1 (ADR-0020, amended 2026-12-09).
+// Day 1 / L1.6: the hello agent as ADK Go code. Its model calls go through agentgateway.
 //
 // What this shows:
-//   - openaimodel.ClientConfig.BaseURL points the OpenAI client at agentgateway instead of api.openai.com.
-//   - The gateway holds the provider key, so the agent process holds none (APIKey stays empty).
+//   - openaimodel.ClientConfig.BaseURL points the OpenAI client at agentgateway instead of a provider.
+//   - The gateway holds the provider key. This process holds only a virtual key of the gateway, which the
+//     OpenAI client reads from OPENAI_API_KEY.
 //   - functiontool.New turns a plain Go function into a tool.
 //
-// Run locally against a port-forwarded gateway (no cluster-internal DNS needed):
+// Run it (README.md, step 2 sets the three variables):
 //
-//	kubectl -n agentgateway-system port-forward svc/agentgateway-proxy 8090:80 &
-//	OPENAI_BASE_URL=http://localhost:8090/v1 go run . console
+//	OPENAI_BASE_URL=http://127.0.0.1:8081/v1 OPENAI_API_KEY=<virtual key> OPENAI_MODEL=<model> go run . console
 package main
 
 import (
@@ -39,7 +34,7 @@ type clusterOutput struct {
 	Summary string `json:"summary"`
 }
 
-// describeCluster is a stand-in for a real lookup. Replace it with an MCP toolset on Day 3.
+// describeCluster is a stand-in for a real lookup.
 func describeCluster(_ agent.Context, in clusterInput) (clusterOutput, error) {
 	return clusterOutput{Summary: fmt.Sprintf("cluster %q: 1 control-plane node, kind, gVisor workers", in.Name)}, nil
 }
@@ -47,13 +42,13 @@ func describeCluster(_ agent.Context, in clusterInput) (clusterOutput, error) {
 func main() {
 	ctx := context.Background()
 
-	baseURL := os.Getenv("OPENAI_BASE_URL") // e.g. http://agentgateway-proxy.agentgateway-system.svc.cluster.local/v1
+	baseURL := os.Getenv("OPENAI_BASE_URL") // the gateway's model listener, e.g. http://127.0.0.1:8081/v1
 	if baseURL == "" {
 		log.Fatal("set OPENAI_BASE_URL to the agentgateway /v1 endpoint")
 	}
-	modelName := os.Getenv("OPENAI_MODEL")
+	modelName := os.Getenv("OPENAI_MODEL") // a model your provider serves: the one in default-model-config
 	if modelName == "" {
-		modelName = "gpt-4.1-mini"
+		log.Fatal("set OPENAI_MODEL to the model of default-model-config")
 	}
 
 	m, err := openaimodel.NewModel(ctx, modelName, &openaimodel.ClientConfig{

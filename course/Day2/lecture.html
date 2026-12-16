@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="uk" data-lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 2 — lecture companion · Substrate всередині, власний harness, workflows</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--fg-1); font-family: var(--sans); font-size: 16px; line-height: 1.55; }
+  a { color: var(--tron-cyan); text-underline-offset: 2px; }
+  a:hover { color: var(--fg-0); }
+  code, pre { font-family: var(--code); font-size: 13.5px; }
+  code { color: var(--fg-0); background: var(--card); padding: 1px 5px; border-radius: var(--radius-sm); }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; overflow-x: auto; color: var(--fg-0); margin: 10px 0; }
+  pre code { background: none; padding: 0; }
+  html[data-lang="uk"] .en, html[data-lang="en"] .uk { display: none !important; }
+
+  .top { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 10px 20px; background: color-mix(in srgb, var(--page) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top h1 { font-family: var(--head); font-size: 17px; margin: 0; color: var(--fg-0); font-weight: 600; }
+  .top .sub { font-family: var(--mono); font-size: 13px; color: var(--fg-2); }
+  .top .sp { flex: 1; }
+  button, .btn { font: 500 13px var(--mono); color: var(--fg-0); background: var(--card); border: 1px solid var(--line-2); border-radius: var(--radius-sm); padding: 5px 10px; cursor: pointer; text-decoration: none; }
+  button:hover, .btn:hover { border-color: var(--neon-blue); }
+  button[aria-pressed="true"] { border-color: var(--neon-mint); color: var(--neon-mint); }
+  #clock { font: 500 14px var(--mono); color: var(--fg-0); min-width: 13ch; text-align: right; }
+  #clock .late { color: var(--bad); } #clock .ok { color: var(--ok); }
+
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(360px, 40vw); gap: 24px; padding: 20px; align-items: start; }
+  nav.toc { position: sticky; top: 70px; font-size: 14px; max-height: calc(100vh - 90px); overflow: auto; }
+  nav.toc a { display: block; padding: 4px 8px; border-left: 2px solid var(--line); color: var(--fg-2); text-decoration: none; }
+  nav.toc a:hover, nav.toc a.on { color: var(--fg-0); border-left-color: var(--neon-blue); }
+  nav.toc .t { font-family: var(--mono); font-size: 12px; color: var(--fg-3); margin-right: 6px; }
+  aside.preview { position: sticky; top: 70px; }
+  aside.preview .frame { aspect-ratio: 16 / 9; border: 1px solid var(--line-2); border-radius: var(--radius); overflow: hidden; background: #000; }
+  aside.preview iframe { width: 100%; height: 100%; border: 0; display: block; }
+  aside.preview .bar { display: flex; gap: 8px; align-items: center; margin-top: 8px; font: 13px var(--mono); color: var(--fg-2); }
+  aside.preview .next { margin-top: 12px; font-size: 14px; color: var(--fg-2); }
+  aside.preview .keys { margin-top: 14px; font: 12px var(--mono); color: var(--fg-3); }
+
+  main > section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 14px; scroll-margin-top: 80px; }
+  main > section.slide { cursor: pointer; }
+  main > section.active { border-color: var(--tron-cyan); box-shadow: 0 0 0 1px var(--tron-cyan); }
+  main > section.divider { background: transparent; border-style: dashed; }
+  main > section.divider h2 { font-size: 22px; }
+  main > section.break { background: transparent; border-style: dashed; text-align: center; color: var(--fg-2); font-family: var(--mono); padding: 8px; }
+  section header { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  section h2 { font-family: var(--head); font-size: 18px; color: var(--fg-0); margin: 0; flex-basis: 100%; line-height: 1.3; }
+  section h3 { font-family: var(--head); font-size: 15px; color: var(--fg-0); margin: 14px 0 6px; }
+  .n { font: 600 13px var(--mono); color: var(--page); background: var(--tron-cyan); border-radius: 3px; padding: 0 7px; }
+  .at, .min { font: 13px var(--mono); color: var(--fg-2); }
+  .kind { font: 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--fg-3); border: 1px solid var(--line-2); border-radius: 3px; padding: 0 6px; }
+  .kind.demo { color: var(--neon-mint); border-color: currentColor; }
+  .kind.diagram { color: var(--neon-violet); border-color: currentColor; }
+  .say { margin: 10px 0 4px; color: var(--fg-1); }
+  .say p { margin: 6px 0; }
+  .say ul { margin: 6px 0; padding-left: 20px; }
+  .tip { border-left: 3px solid var(--neon-gold); padding: 4px 10px; margin: 10px 0; color: var(--fg-1); font-size: 15px; }
+  .tip b { color: var(--neon-gold); font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-right: 6px; }
+  ul.links { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+  ul.links li::before { content: "↗ "; color: var(--fg-3); }
+  ul.links .vid::before { content: "▶ "; color: var(--neon-pink); }
+  .prep ol, .materials ul { padding-left: 20px; margin: 6px 0; }
+  .prep li, .materials li { margin: 4px 0; }
+  .materials h3 { margin-top: 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0; }
+  td, th { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { font: 12px var(--mono); color: var(--fg-2); text-transform: uppercase; letter-spacing: .06em; }
+
+  @media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr); } nav.toc, aside.preview { display: none; } }
+  @media print {
+    .top, nav.toc, aside.preview { display: none; }
+    .layout { display: block; padding: 0; }
+    main > section { break-inside: avoid; border-color: #999; background: none; color: #000; }
+    html, body { background: #fff; color: #000; }
+    section h2, .say, .tip { color: #000; }
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Day 2 · <span class="uk">Substrate всередині, власний harness, workflows</span><span class="en">Substrate inside, your own harness, workflows</span></h1>
+  <span class="sub">12.12.2026 · 11:00–13:30 · slides.html</span>
+  <span class="sp"></span>
+  <button id="lang" title="L">UK / EN</button>
+  <button id="go" title="T" aria-pressed="false"><span class="uk">Старт таймера</span><span class="en">Start timer</span></button>
+  <span id="clock">--:--</span>
+  <a class="btn" href="slides.html" target="deck" id="opendeck"><span class="uk">Відкрити слайди</span><span class="en">Open the deck</span></a>
+  <button onclick="window.print()">Print</button>
+</div>
+
+<div class="layout">
+<nav class="toc" id="toc"></nav>
+
+<main id="cards">
+
+<section class="prep" id="prep" data-title="Before / Перед заняттям">
+  <h2><span class="uk">За годину до старту</span><span class="en">One hour before the start</span></h2>
+  <div class="uk"><ol>
+    <li>Кластер живий, Platform Дня 1 здорова: <code>task status</code> або <code>kubectl get applications -n argocd</code> — усі <code>Synced</code> і <code>Healthy</code>. День 2 нічого не встановлює; якщо ні — <code>task watch</code>.</li>
+    <li>Agent <code>assistant</code> для Demo 1: <code>kubectl apply -f course/Day2/labs/L2.1-trace-revision/assistant-agent.yaml</code>, потім <code>kubectl get agent assistant -n kagent</code> (Ready приблизно за 20 с).</li>
+    <li><code>kubectl ate --help</code> працює (команди <code>version</code> немає); pinned kagent CLI v1.0.1 встановлено.</li>
+    <li>Go 1.27.5 для Demo 2: один прогін заздалегідь — <code>cd course/Day2/labs/L2.4-workflow-graph &amp;&amp; go test ./... &amp;&amp; go run . console</code>.</li>
+    <li>Вкладка Langfuse відкрита: <code>http://langfuse.localhost:8080</code> (логін <code>learner</code>, пароль не показувати).</li>
+    <li>Термінал: великий шрифт, темна тема, історія очищена; <code>*_API_KEY</code> і virtual keys не друкувати.</li>
+    <li>Відкрити <code>slides.html</code> у Chrome на весь екран (<kbd>F</kbd>) з нотатками (<kbd>N</kbd>), цю сторінку — на другому екрані.</li>
+  </ol></div>
+  <div class="en"><ol>
+    <li>The cluster is up and the Day 1 Platform is healthy: <code>task status</code> or <code>kubectl get applications -n argocd</code> shows every Application <code>Synced</code> and <code>Healthy</code>. Day 2 installs nothing; if not, <code>task watch</code>.</li>
+    <li>The <code>assistant</code> Agent for Demo 1: <code>kubectl apply -f course/Day2/labs/L2.1-trace-revision/assistant-agent.yaml</code>, then <code>kubectl get agent assistant -n kagent</code> (Ready in about 20 s).</li>
+    <li><code>kubectl ate --help</code> works (there is no <code>version</code> command); the pinned kagent CLI v1.0.1 is installed.</li>
+    <li>Go 1.27.5 for Demo 2: one dry run beforehand, <code>cd course/Day2/labs/L2.4-workflow-graph &amp;&amp; go test ./... &amp;&amp; go run . console</code>.</li>
+    <li>Langfuse open in a tab: <code>http://langfuse.localhost:8080</code> (sign in as <code>learner</code>, never show the password).</li>
+    <li>Terminal: large font, dark theme, history cleared; never print <code>*_API_KEY</code> or virtual keys.</li>
+    <li>Open <code>slides.html</code> in Chrome full screen (<kbd>F</kbd>) with notes (<kbd>N</kbd>) and this page on the second screen.</li>
+  </ol></div>
+  <table>
+    <tr><th><span class="uk">Час</span><span class="en">Clock</span></th><th><span class="uk">Блок</span><span class="en">Block</span></th><th><span class="uk">Слайди</span><span class="en">Slides</span></th></tr>
+    <tr><td>11:00</td><td><span class="uk">Recap, Q&amp;A про встановлення, старт Дня 2</span><span class="en">Recap, Q&amp;A on the install, where Day 2 starts</span></td><td>1–6</td></tr>
+    <tr><td>11:05</td><td><span class="uk">Compilation pipeline; Demo 1</span><span class="en">The compilation pipeline; Demo 1</span></td><td>7–11</td></tr>
+    <tr><td>11:18</td><td><span class="uk">Об'єкти Substrate: Actor, snapshots, fidelity</span><span class="en">Substrate objects: Actor, snapshots, fidelity</span></td><td>12–20</td></tr>
+    <tr><td>11:42</td><td><span class="uk">Ізоляція; Sessions, checkpoints, forks</span><span class="en">Isolation classes; Sessions, checkpoints, forks</span></td><td>21–23</td></tr>
+    <tr><td>11:50</td><td><span class="uk">Перерва</span><span class="en">Break</span></td><td></td></tr>
+    <tr><td>12:00</td><td><span class="uk">Внутрішня будова агента ADK</span><span class="en">ADK agent internals</span></td><td>24–31</td></tr>
+    <tr><td>12:25</td><td><span class="uk">Типи harness і контракт byo</span><span class="en">Harness types and the byo contract</span></td><td>32–35</td></tr>
+    <tr><td>12:37</td><td><span class="uk">Власний агент ADK Go як byo</span><span class="en">A custom ADK Go agent as byo</span></td><td>36–37</td></tr>
+    <tr><td>12:50</td><td><span class="uk">ADK Workflows (preview); Demo 2</span><span class="en">ADK Workflows (preview); Demo 2</span></td><td>38–48</td></tr>
+    <tr><td>13:15</td><td><span class="uk">Shared проти Dedicated; pre-reading не показуємо (51–57)</span><span class="en">Shared vs Dedicated; pre-reading not shown (51–57)</span></td><td>49–50</td></tr>
+    <tr><td>13:20</td><td><span class="uk">Застереження, checkpoint, ДЗ, Q&amp;A</span><span class="en">Caveats, checkpoint, homework, Q&amp;A</span></td><td>58–61</td></tr>
+  </table>
+</section>
+
+<section class="slide" data-at="11:00" data-min="0.5" data-kind="lecture">
+  <header><h2>Crash Course: Enterprise Agent Platform on Kubernetes and Agent Substrate</h2></header>
+  <div class="say uk"><p>Вітаю на Дні 2. Сьогодні нічого не встановлюємо: заглядаємо під капот Platform, що вже працює. Стек: kagent v1.0.1, fork Substrate v1.0.1, agentgateway v1.8.1, ADK Go v2.9.1.</p><p>Одразу скажіть, що саме запускали: встановлення Дня 1 з нуля, і всі п'ять лаб Дня 2 на Platform 2026-12-11 (одна машина, один запуск).</p></div>
+  <div class="say en"><p>Welcome to Day 2. We install nothing today: we look under the hood of a Platform that already runs. The stack: kagent v1.0.1, the Substrate fork v1.0.1, agentgateway v1.8.1, ADK Go v2.9.1.</p><p>Say at once what was actually run: the Day 1 install from scratch, and all five Day 2 labs on the Platform on 2026-12-11 (one machine, one run).</p></div>
+  <ul class="links"><li><a href="Lecture.md">Lecture.md</a> · <a href="Lecture.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide" data-min="0.5" data-kind="lecture">
+  <header><h2>By the end of today (1 of 2): Substrate</h2></header>
+  <div class="say uk"><p>Перші чотири результати, про Substrate: пройти Actor крізь create, resume, suspend і fork; показати ті самі об'єкти під kagent Agent (одна Session = один Actor); Suspend проти Pause, fidelity, DurableDir, щільність, S3; gVisor проти microVM (теорія).</p><p>Кажіть «MEMORY fidelity» і «VOLUMES fidelity», а не просто «memory».</p></div>
+  <div class="say en"><p>The first four outcomes, about Substrate: follow an Actor through create, resume, suspend and fork; show the same objects under a kagent Agent (one Session is one Actor); Suspend vs Pause, fidelity, DurableDir, density, S3; gVisor vs microVM (theory).</p><p>Say "MEMORY fidelity" and "VOLUMES fidelity", never bare "memory".</p></div>
+</section>
+
+<section class="slide" data-min="0.5" data-kind="lecture">
+  <header><h2>By the end of today (2 of 2): ADK, harness and workflows</h2></header>
+  <div class="say uk"><p>Решта результатів: що відбувається за один turn агента ADK Go; чотири типи harness і контракт <code>byo</code>; власний агент як <code>byo</code> за digest; граф workflow (preview); чому керований harness не запускає граф.</p><p>Workflows — preview: API ADK ще може змінитися.</p></div>
+  <div class="say en"><p>The rest of the outcomes: what happens in one turn of an ADK Go agent; the four harness types and the <code>byo</code> contract; your own agent as <code>byo</code>, digest-pinned; a workflow graph (preview); why the managed harness does not run a graph.</p><p>Workflows are a preview: the ADK API may still change.</p></div>
+</section>
+
+<section class="slide" data-min="1" data-kind="lecture">
+  <header><h2>Two and a half hours: half of it on ADK Go</h2></header>
+  <div class="say uk"><p>Читайте таблицю як годинник: 11:00–13:30, перерва об 11:50. ADK Go — три блоки по 25 хвилин, половина заняття; Substrate — 45. Лаби — домашнє завдання, не наживо.</p><p>Що не вмістилося, лежить у слайдах «Reading, not shown live» — вони йдуть учасникам як pre-reading.</p></div>
+  <div class="say en"><p>Read the table as a clock: 11:00–13:30, the break at 11:50. ADK Go gets three blocks of 25 minutes, half the session; Substrate gets 45. The labs are homework, not live.</p><p>What did not fit lives on the "Reading, not shown live" slides, which go to the learners as pre-reading.</p></div>
+</section>
+
+<section class="slide" data-min="1.5" data-kind="lecture">
+  <header><h2>Day 2 installs nothing new: pull the latest and apply</h2></header>
+  <div class="say uk"><p>Стартовий стан: Platform після Дня 1 уже працює, нового компонента сьогодні не ставимо. Але з четверга були дрібні оновлення і виправлення: попросіть усіх зробити <code>git pull</code> і <code>task up</code> у своєму клоні репозиторію курсу, воно йде у фоні.</p><p>Що нового після оновлення: agentgateway перед кожною моделлю і кожним MCP-сервером, з virtual keys; MCP-сервери Langfuse, Gitea, Argo CD (GitHub — опція); агенти <code>agent-builder</code>, <code>llm-router</code>, <code>writer-critics</code> і власні через GitOps; опційно Harness Claude і pi-go та кілька провайдерів.</p><p>Скажіть чесно: це перевірено на кластері ментора (з нуля 2026-12-11 і подальші зміни на тому ж кластері); оновлення кластера Дня 1 як окремий запуск не записано. На оновленому кластері virtual keys з'являються після синхронізації <code>sso-secrets</code>, а входу в Langfuse через Keycloak не буде (realm імпортується один раз).</p><p>Модель дня одним реченням: kagent вирішує, що таке агент; Substrate вирішує, де він працює.</p></div>
+  <div class="say en"><p>The start state: the Platform from Day 1 already runs, and today adds no component. But there were minor updates and fixes since Thursday: ask everyone to run <code>git pull</code> and <code>task up</code> in their clone of the course repository; it runs in the background.</p><p>What the update brings: agentgateway before every model and every MCP server, with virtual keys; the MCP servers Langfuse, Gitea, Argo CD (GitHub is optional); the agents <code>agent-builder</code>, <code>llm-router</code>, <code>writer-critics</code> and your own through GitOps; optionally the Claude and pi-go Harnesses and more than one provider.</p><p>Say it plainly: this was checked on the mentor's cluster (from scratch on 2026-12-11, then further changes on the same cluster); the update of a Day 1 cluster is not a recorded run. On an updated cluster the virtual keys appear after <code>sso-secrets</code> syncs, and the Langfuse sign-in through Keycloak will not appear (the realm is imported once).</p><p>The model of the day in one sentence: kagent decides what an agent is; Substrate decides where it runs.</p></div>
+  <pre><code>git pull &amp;&amp; task up                    # in the clone of the course repository
+kubectl get applications -n argocd     # the room: all Synced and Healthy?</code></pre>
+  <div class="tip"><b>Timebox 3 min</b><span class="uk">Не лагодимо оновлення наживо: запишіть Application і розберемо після заняття.</span><span class="en">No live repair of an update: note the Application and sort it out after the session.</span></div>
+</section>
+
+<section class="slide" data-min="1" data-kind="lecture">
+  <header><h2>Stack (ADR-0008)</h2></header>
+  <div class="say uk"><p>Піни: kagent v1.0.1 (CRDs <code>v1alpha3</code>), fork v1.0.1, agentgateway v1.8.1 перед кожною моделлю й MCP (лише з virtual key), kind v0.33.0 з вузлом v1.37.0. ADK Go: код курсу на v2.9.1 з Go 1.27.5; керований harness kagent лінкує v2.6.0 — скажіть це один раз.</p></div>
+  <div class="say en"><p>The pins: kagent v1.0.1 (CRDs <code>v1alpha3</code>), fork v1.0.1, agentgateway v1.8.1 in front of every model and MCP server (virtual keys only), kind v0.33.0 with node v1.37.0. ADK Go: the course code is on v2.9.1 with Go 1.27.5; the managed kagent harness links v2.6.0. Say that once.</p></div>
+  <ul class="links"><li><a href="../platform/platform-lock.json">platform-lock.json</a></li></ul>
+</section>
+
+<section class="slide divider" data-at="11:05" data-min="0.5" data-kind="divider" data-title="1. From Agent to golden snapshot">
+  <header><h2>1. From Agent to golden snapshot</h2></header>
+  <div class="say uk"><p>Блок 1: що відбувається між <code>kubectl apply</code> агента і першим повідомленням.</p></div>
+  <div class="say en"><p>Block 1: what happens between the agent's <code>kubectl apply</code> and the first message.</p></div>
+</section>
+
+<section class="slide" data-min="2" data-kind="diagram">
+  <header><h2>Run layer zoom: Agent to Actor</h2></header>
+  <div class="say uk"><p>Це збільшений шар 3 («run») карти Дня 1, тим самим кольором. Зверху kagent: Agent, AgentTemplate, Harness, Session. Нижче Substrate: ActorTemplate, Golden Tag, WorkerPool, Worker, Actor у gVisor. Ще нижче PostgreSQL і S3.</p><p>Проведіть шлях: Agent компілюється в ActorTemplate, Golden Tag лягає в S3, Session запускається як один Actor на Worker.</p></div>
+  <div class="say en"><p>This is Layer 3 ("run") of the Day 1 map, zoomed in, in the same colour. kagent on top: Agent, AgentTemplate, Harness, Session. Below it Substrate: ActorTemplate, Golden Tag, WorkerPool, Worker, Actor in gVisor. Lower still PostgreSQL and S3.</p><p>Trace the path: an Agent compiles to an ActorTemplate, its Golden Tag lands in S3, a Session runs as one Actor on a Worker.</p></div>
+  <ul class="links"><li><a href="diagrams/run-layer-zoom.html">diagrams/run-layer-zoom.html</a></li></ul>
+</section>
+
+<section class="slide" data-min="2.5" data-kind="lecture">
+  <header><h2>Three resources, three owners</h2></header>
+  <div class="say uk"><ul><li><b>Harness</b> — платформна команда: runtime, образ, env, WorkerPool, місце snapshots.</li><li><b>AgentTemplate</b> — автор: модель, prompt, tools, skills, Shared subagents; без status.</li><li><b>Agent</b> — пара: template + <code>harnessRef</code>; має status.</li></ul><p>Harness не вбудовується в Agent. Але це не авторизація: потрібні RBAC і admission policy для allow-list <code>harnessRef</code>.</p></div>
+  <div class="say en"><ul><li><b>Harness</b>: the platform team; runtime, image, env, WorkerPool, snapshot location.</li><li><b>AgentTemplate</b>: the author; model, prompt, tools, skills, Shared subagents; no status.</li><li><b>Agent</b>: the pair, template + <code>harnessRef</code>; owns the status.</li></ul><p>The Harness is never embedded in an Agent. That is not authorization: you need RBAC and an admission policy to allow-list <code>harnessRef</code>.</p></div>
+  <pre><code>kubectl get agents,agenttemplates,harnesses -n kagent</code></pre>
+  <ul class="links"><li><a href="https://github.com/kagent-dev/kagent/blob/v1.0.1/docs/architecture/configuration-and-compilation.md">configuration-and-compilation.md (v1.0.1)</a></li></ul>
+</section>
+
+<section class="slide" data-min="3" data-kind="diagram">
+  <header><h2>Pipeline: Agent to golden snapshot</h2></header>
+  <div class="say uk"><p>Agent → резолв template і harness → компілятор обраного типу → клас sandbox із WorkerPool → незмінна Revision → ActorTemplate в ate-api → golden Actor → snapshot (Golden Tag) у S3.</p><p>Лише коли golden готовий, зсувається <code>latestSuccessfulRevision</code>; невдала компіляція нічого не ламає. ActorTemplate — не CRD; bundle до 256 KiB. Питання залу: що бачить нова Session, поки правка ще компілюється?</p></div>
+  <div class="say en"><p>Agent → resolve template and harness → the compiler of the chosen type → sandbox class from the WorkerPool → immutable Revision → ActorTemplate in ate-api → golden Actor → snapshot (Golden Tag) in S3.</p><p><code>latestSuccessfulRevision</code> moves only when the golden is ready; a failed compile breaks nothing. The ActorTemplate is not a CRD; the bundle is capped at 256 KiB. Ask the room: what does a new Session see while an edit is still compiling?</p></div>
+  <ul class="links"><li><a href="diagrams/agent-to-golden-snapshot.html">diagrams/agent-to-golden-snapshot.html</a></li></ul>
+</section>
+
+<section class="slide" data-min="5" data-kind="demo">
+  <header><h2>Demo 1: read the chain (L2.1)</h2></header>
+  <div class="say uk"><p>Скрипт лише читає. Покажіть ланцюг Agent → Harness → WorkerPool → SandboxConfig. Що побачите (2026-12-11, Platform): п'ять умов <code>True</code> (<code>Accepted</code>, <code>EgressPoliciesApplied</code>, <code>ResolvedRefs</code>, <code>Compatible</code>, <code>Ready</code>); <code>desiredRevision</code> дорівнює <code>latestSuccessfulRevision</code> (64 hex); <code>workloadImage=ghcr.io/kagent-dev/kagent/golang-adk@sha256:…</code>; Harness <code>kagent-default</code> → пул <code>kagent-default</code>, <code>class=gvisor configRef=gvisor-default</code>.</p><p>Agent був Ready приблизно за 20 с після apply. Питання залу: яка умова скаже, що modelConfig зламаний?</p></div>
+  <div class="say en"><p>The script only reads. Show the chain Agent → Harness → WorkerPool → SandboxConfig. What you will see (seen on the Platform 2026-12-11): five conditions <code>True</code> (<code>Accepted</code>, <code>EgressPoliciesApplied</code>, <code>ResolvedRefs</code>, <code>Compatible</code>, <code>Ready</code>); <code>desiredRevision</code> equals <code>latestSuccessfulRevision</code> (64 hex); <code>workloadImage=ghcr.io/kagent-dev/kagent/golang-adk@sha256:…</code>; Harness <code>kagent-default</code> → pool <code>kagent-default</code>, <code>class=gvisor configRef=gvisor-default</code>.</p><p>The Agent was Ready about 20 s after the apply. Ask the room: which condition would tell you a modelConfig is broken?</p></div>
+  <pre><code>cd course/Day2/labs/L2.1-trace-revision
+AGENT=assistant NS=kagent ./trace-agent.sh</code></pre>
+  <div class="tip"><b>Timebox 5 min</b><span class="uk">Fallback: слайд і <code>kubectl explain agent.status</code>. Агента <code>assistant</code> застосовано заздалегідь (<code>assistant-agent.yaml</code>).</span><span class="en">Fallback: the slide and <code>kubectl explain agent.status</code>. The <code>assistant</code> Agent was applied beforehand (<code>assistant-agent.yaml</code>).</span></div>
+  <ul class="links"><li><a href="labs/L2.1-trace-revision/README.md">L2.1</a> · <a href="labs/L2.1-trace-revision/README.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide divider" data-at="11:18" data-min="0.5" data-kind="divider" data-title="2. Substrate runtime model">
+  <header><h2>2. Substrate runtime model</h2></header>
+  <div class="say uk"><p>Блок 2: як Substrate досягає щільності. Починаємо з того, що видно на вашій Platform.</p></div>
+  <div class="say en"><p>Block 2: how Substrate gets its density. We start with what you can see on your own Platform.</p></div>
+</section>
+
+<section class="slide" data-min="4" data-kind="lecture">
+  <header><h2>An Actor is one running Session</h2></header>
+  <div class="say uk"><p>Session kagent = один Actor <code>session-&lt;id&gt;</code>. Його створено <code>SUSPENDED</code>, без Worker; перше повідомлення робить resume на Worker, після turn він знову засинає. ActorTemplate має ім'я <code>&lt;agent&gt;-&lt;revision&gt;</code> і Golden Tag (UUID golden Actor).</p><p>У прогоні 2026-12-11: <code>ACTOR_STATE_SUSPENDED</code> до першого повідомлення і через 8 с після відповіді; <code>kubectl get actor</code> відповідає <code>the server doesn't have a resource type "actor"</code>; <code>kubectl ate</code> працює без token (warning про спільну identity <code>ate-client</code>).</p><p>Питання залу: чому <code>kubectl get actor</code> нічого не покаже?</p></div>
+  <div class="say en"><p>A kagent Session is one Actor, <code>session-&lt;id&gt;</code>. It is created <code>SUSPENDED</code>, with no Worker; the first message resumes it onto a Worker, and after the turn it sleeps again. Its ActorTemplate is <code>&lt;agent&gt;-&lt;revision&gt;</code> with a Golden Tag (the golden Actor's UUID).</p><p>In the run of 2026-12-11: <code>ACTOR_STATE_SUSPENDED</code> before the first message and 8 s after the reply; <code>kubectl get actor</code> answers <code>the server doesn't have a resource type "actor"</code>; <code>kubectl ate</code> works with no token (a warning about the shared identity <code>ate-client</code>).</p><p>Ask the room: why will <code>kubectl get actor</code> show nothing?</p></div>
+  <pre><code>kubectl ate get actor-templates -a kagent
+kubectl ate get actors -a kagent
+kubectl ate get workers        # ACTORS 1/1000 in the run</code></pre>
+  <div class="tip"><b>If it fails</b><span class="uk"><code>kubectl ate version</code> не існує у v1.0.1 — <code>kubectl ate --help</code>.</span><span class="en"><code>kubectl ate version</code> does not exist at v1.0.1; use <code>kubectl ate --help</code>.</span></div>
+  <ul class="links"><li><a href="labs/L2.1-trace-revision/README.md">L2.1</a> · <a href="labs/L2.1-trace-revision/README.uk.md">UK</a></li><li><a href="../../.claude/skills/kubectl-ate/SKILL.md">skill: kubectl-ate</a></li></ul>
+</section>
+
+<section class="slide" data-min="3" data-kind="lecture">
+  <header><h2>Substrate does three jobs for an Actor</h2></header>
+  <div class="say uk"><p>Три роботи Substrate. <b>Старт</b>: WorkerPool тримає заздалегідь запущені Workers, ActorTemplate описує Actor, Golden Tag — готовий snapshot; Actor стартує SUSPENDED і відновлюється зі snapshot, а не холодним стартом. Це ми бачили на Platform. <b>Ємність</b> і <b>fidelity</b> — з документації fork.</p><p><b>Чесно скажіть:</b> повний Worker (ResourceExhausted, паркування, 503) і fork з Tag на рівні Substrate ми <b>не запускали</b>; вони описані в документації fork.</p></div>
+  <div class="say en"><p>Three jobs of Substrate. <b>Start</b>: the WorkerPool holds pre-started Workers, the ActorTemplate describes the Actor, the Golden Tag is a ready snapshot; an Actor starts SUSPENDED and resumes from that snapshot, not from a cold boot. We saw that on the Platform. <b>Capacity</b> and <b>fidelity</b> come from the fork's documentation.</p><p><b>Say it plainly:</b> a full Worker (ResourceExhausted, parking, 503) and a Substrate Tag fork were <b>not run</b> in this course; they are documented upstream.</p></div>
+</section>
+
+<section class="slide" data-min="3" data-kind="diagram">
+  <header><h2>One Actor, four moves</h2></header>
+  <div class="say uk"><p>Один Actor, чотири ходи: create → SUSPENDED без Worker; resume → на Worker; suspend → snapshot у S3, Worker вільний; fork з Tag → новий Actor продовжує з того ж місця.</p><p>Перші три ходи ви побачите в L2.1 і L2.3. Fork з Tag на рівні Substrate не запускали — скажіть це. Pause тут не показуємо.</p></div>
+  <div class="say en"><p>One Actor, four moves: create → SUSPENDED with no Worker; resume → onto a Worker; suspend → snapshot in S3, Worker freed; fork from a Tag → a new Actor continues where the first stopped.</p><p>The first three moves you see in L2.1 and L2.3. A Substrate Tag fork was not run; say so. We do not show Pause here.</p></div>
+  <ul class="links"><li><a href="diagrams/actor-lifecycle-moves.html">diagrams/actor-lifecycle-moves.html</a></li></ul>
+</section>
+
+<section class="slide" data-min="3" data-kind="diagram">
+  <header><h2>Many Actors, few Workers</h2></header>
+  <div class="say uk"><p>Агенти майже весь час чекають, тому Actors suspended, а Workers запущені заздалегідь. Приклад на діаграмі: Worker 960 Mi, один Actor на 512 MiB його заповнює; другий resume дає <code>ResourceExhausted</code>, router паркує запит, потім 503; suspend першого звільняє місце.</p><p><b>Числа — приклад, не вимір нашої Platform; цей випадок не запускали.</b> Цифри щільності — заяви проєкту. Питання: що звільнить запит, який стоїть у паркуванні?</p></div>
+  <div class="say en"><p>Agents wait most of the time, so Actors are suspended and Workers are started ahead. The example on the diagram: a Worker of 960 Mi, one 512 MiB Actor fills it; a second resume fails with <code>ResourceExhausted</code>, the router parks the request, then answers 503; suspending the first frees the space.</p><p><b>The numbers are an example, not a measurement of our Platform; this case was not run.</b> Density figures are project claims. Ask: what frees a parked request?</p></div>
+  <ul class="links"><li><a href="diagrams/many-actors-few-workers.html">diagrams/many-actors-few-workers.html</a></li></ul>
+</section>
+
+<section class="slide" data-min="2.5" data-kind="lecture">
+  <header><h2>The same objects under a kagent Agent</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-min="2.5" data-kind="diagram">
+  <header><h2>Seven Actor states</h2></header>
+  
+  
+  <ul class="links"><li><a href="diagrams/actor-states.html">diagrams/actor-states.html</a></li></ul>
+</section>
+
+<section class="slide" data-min="2.5" data-kind="lecture">
+  <header><h2>Suspend happens at a task boundary</h2></header>
+  <div class="say uk"><p>Не плутати: suspend — на межі task, а не за таймером простою. Runtime підтверджує фінальне оновлення task, тоді lifecycle worker призупиняє Actor. Session лишається READY; наступне повідомлення через ingress Substrate відновлює Actor. Turn з <code>INPUT_REQUIRED</code> теж suspend-иться (HITL не коштує обчислень). <code>sessions.idleTtl</code> (7 днів) — видалення покинутих Sessions.</p></div>
+  <div class="say en"><p>Do not confuse them: suspend happens at a task boundary, not on an idle timer. The runtime acks the final task update, then the lifecycle worker suspends the Actor. The Session stays READY; the next message, through Substrate ingress, resumes the Actor. An <code>INPUT_REQUIRED</code> turn suspends too (HITL costs no compute). <code>sessions.idleTtl</code> (7 days) deletes abandoned Sessions.</p></div>
+</section>
+
+<section class="slide" data-min="3" data-kind="diagram">
+  <header><h2>Snapshot fidelity levels</h2></header>
+  <div class="say uk"><p>Три кумулятивні рівні: VOLUMES, ROOTFS, MEMORY fidelity. Substrate за замовчуванням MEMORY; kagent для suspension бере VOLUMES. Наслідок: стан живе в <code>/data</code> або PostgreSQL, не в пам'яті процесу. Snapshots — у спільному S3, bucket <code>ate-snapshots</code>.</p><p>Питання залу: де ваш агент тримає лічильник — і що з ним буде після Suspend?</p></div>
+  <div class="say en"><p>Three cumulative levels: VOLUMES, ROOTFS, MEMORY fidelity. Substrate defaults to MEMORY; kagent suspends with VOLUMES. The consequence: state lives in <code>/data</code> or PostgreSQL, never in process memory. Snapshots go to the shared S3 store, bucket <code>ate-snapshots</code>.</p><p>Ask the room: where does your agent keep a counter, and what happens to it after a Suspend?</p></div>
+  <ul class="links"><li><a href="diagrams/snapshot-fidelity.html">diagrams/snapshot-fidelity.html</a></li></ul>
+</section>
+
+<section class="slide" data-at="11:42" data-min="2.5" data-kind="lecture">
+  <header><h2>gVisor vs microVM (theory)</h2></header>
+  <div class="say uk"><p>Теорія, без бенчмарків: gVisor перехоплює syscalls у user space (runsc), microVM має власне ядро гостя. Вибір — компроміс сумісності та вартості проти сили ізоляції. На kind за замовчуванням gVisor; microVM потребує KVM і device plugin — pool з <code>microvm</code> передумов сам не ставить.</p></div>
+  <div class="say en"><p>Theory, no benchmarks: gVisor intercepts syscalls in user space (runsc), a microVM has its own guest kernel. The choice trades compatibility and cost against strength of isolation. On kind the default is gVisor; a microVM needs KVM and a device plugin, and a pool with <code>microvm</code> installs no prerequisites itself.</p></div>
+</section>
+
+<section class="slide" data-min="3.5" data-kind="lecture">
+  <header><h2>Sessions, checkpoints, forks</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-min="2" data-kind="lab">
+  <header><h2>Labs L2.1 and L2.2</h2></header>
+  <div class="say uk"><p>Дві лаби до наступного разу. L2.1 — trace від Agent через Harness і WorkerPool до Actor своєї Session (пройшла 2026-12-11). L2.2 — Session S1 лишається на старій revision після правки template, S2 бере нову: <code>RESULT: pinned</code>.</p><p>«Break it»: зламаний <code>modelConfig</code> → <code>Ready=False Blocked</code> (<code>ResolvedRefs=False</code>), <code>desiredRevision</code> порожній, а нова Session усе одно отримує останню добру revision.</p></div>
+  <div class="say en"><p>Two labs for next time. L2.1 traces an Agent through the Harness and WorkerPool to its Session's Actor (passed 2026-12-11). L2.2: Session S1 stays on the old revision after a template edit, S2 gets the new one: <code>RESULT: pinned</code>.</p><p>"Break it": a bad <code>modelConfig</code> gives <code>Ready=False Blocked</code> (<code>ResolvedRefs=False</code>), <code>desiredRevision</code> empty, yet a new Session still gets the last good revision.</p></div>
+  <div class="tip"><b>Homework</b><span class="uk">Не робимо наживо. Запишіть на кожному checkpoint, що побачили.</span><span class="en">Not done live. Write down what you saw at each checkpoint.</span></div>
+  <ul class="links"><li><a href="labs/L2.1-trace-revision/README.md">L2.1</a> · <a href="labs/L2.1-trace-revision/README.uk.md">UK</a></li><li><a href="labs/L2.2-harness-and-template/README.md">L2.2</a> · <a href="labs/L2.2-harness-and-template/README.uk.md">UK</a></li></ul>
+</section>
+
+<section class="break" data-at="11:50" data-min="10" data-title="Break 11:50"><span class="uk">11:50 — перерва 10 хв. Перевірити чат: хто застряг із Platform? Агент <code>assistant</code> із Demo 1 ще Ready?</span><span class="en">11:50 — 10-minute break. Check the chat: anyone stuck on the Platform? Is the <code>assistant</code> Agent from Demo 1 still Ready?</span></section>
+
+<section class="slide divider" data-at="12:00" data-min="0.5" data-kind="divider" data-title="3. ADK agent internals">
+  <header><h2>3. ADK agent internals</h2></header>
+  <div class="say uk"><p>Новий блок: що робить цикл агента за один turn. Імена пакетів і типів прочитано в коді ADK Go v2.9.0; код курсу на v2.9.1; керований harness лінкує v2.6.0. Скажіть: ескізи коду на слайдах <b>не компілювали</b>.</p></div>
+  <div class="say en"><p>The new block: what the agent loop does in one turn. Package and type names were read in ADK Go v2.9.0 source; the course code is on v2.9.1; the managed harness links v2.6.0. Say it: the code sketches on the slides were <b>not compiled</b>.</p></div>
+</section>
+
+<section class="slide" data-min="4" data-kind="lecture">
+  <header><h2>One turn is a loop that yields events</h2></header>
+  <div class="say uk"><p>Turn — цикл, що віддає events. <code>Runner.Run</code> повертає <code>iter.Seq2</code>: бере Session, додає повідомлення користувача як event, далі flow повторює: запит до моделі, виконання function calls, events. Закінчується на першому <code>IsFinalResponse()</code> event: без function calls, без function responses, не partial.</p><p>Partial events — лише для екрана. A2A executor просто викликає <code>Run</code>: A2A context ID = ADK session ID. Прочитано в коді, не запущено.</p></div>
+  <div class="say en"><p>A turn is a loop that yields events. <code>Runner.Run</code> returns an <code>iter.Seq2</code>: it loads the Session, appends the user message as an event, then the flow repeats: call the model, run the function calls, yield events. It ends at the first <code>IsFinalResponse()</code> event: no function calls, no function responses, not partial.</p><p>Partial events are for the screen only. The A2A executor just calls <code>Run</code>: the A2A context ID becomes the ADK session ID. Read in source, not run.</p></div>
+  <ul class="links"><li><a href="Lecture.md">Lecture.md</a> · <a href="Lecture.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide" data-min="4" data-kind="lecture">
+  <header><h2>State has four scopes, and the session service decides what survives</h2></header>
+  <div class="say uk"><p>Чотири scope за префіксом ключа: без префікса — ця Session; <code>user:</code>, <code>app:</code>, <code>temp:</code> (лише цей invocation). Зміна — це <code>Event.Actions.StateDelta</code>, що застосовується в <code>AppendEvent</code>: state event-sourced.</p><p>Що виживе, вирішує session service: <code>InMemoryService</code> — нічого; kagent <code>session.NewService</code> — sqlite на <code>/data</code>, тож переживає Suspend. Компілятор задає <code>session_db_url</code> і для <code>byo</code> (observed у коді). Не плутайте дві Sessions: ADK Session (sqlite у Actor) і Session kagent (PostgreSQL, pinned revision).</p></div>
+  <div class="say en"><p>Four scopes by key prefix: no prefix is this Session; <code>user:</code>, <code>app:</code>, <code>temp:</code> (this invocation only). A change is <code>Event.Actions.StateDelta</code>, applied in <code>AppendEvent</code>: state is event-sourced.</p><p>What survives is the session service's call: <code>InMemoryService</code> keeps nothing; kagent's <code>session.NewService</code> uses sqlite on <code>/data</code>, so it survives Suspend. The compiler sets <code>session_db_url</code> for <code>byo</code> too (observed in source). Do not confuse the two Sessions: the ADK Session (sqlite in the Actor) and the kagent Session (PostgreSQL, pinned revision).</p></div>
+</section>
+
+<section class="slide" data-min="4" data-kind="lecture">
+  <header><h2>The model call goes to the gateway, and the process holds no key</h2></header>
+  <div class="say uk"><p><code>model.LLM</code> — два методи: <code>Name()</code> і <code>GenerateContent()</code>; заміна провайдера нічого вище не змінює. <code>BaseURL</code> — agentgateway (літерал у <code>Harness.spec.env</code>), ключа провайдера в процесі немає. Для сумісних endpoints ставимо <code>APIChatCompletions</code> (нуль — Responses).</p><p>З 2026-12-11 gateway пускає лише з virtual key; для Agent з ModelConfig його додає egress kagent поза sandbox. <b>Бачили 2026-12-11 (L2.3):</b> <code>byo</code> без ModelConfig → HTTP 401 (<code>no API Key found</code>); щойно template назвав <code>default-model-config</code>, чат запрацював.</p></div>
+  <div class="say en"><p><code>model.LLM</code> is two methods, <code>Name()</code> and <code>GenerateContent()</code>; swapping the provider changes nothing above it. <code>BaseURL</code> is agentgateway (a literal in <code>Harness.spec.env</code>), and the process holds no provider key. For compatible endpoints set <code>APIChatCompletions</code> (the zero value is Responses).</p><p>Since 2026-12-11 the gateway admits only a virtual key; for an Agent with a ModelConfig the kagent egress adds it outside the sandbox. <b>Seen 2026-12-11 (L2.3):</b> a <code>byo</code> Agent with no ModelConfig got HTTP 401 (<code>no API Key found</code>); once the template named <code>default-model-config</code>, chat worked.</p></div>
+  <div class="tip"><b>If it fails</b><span class="uk">401 від gateway — це не egress: дивіться лог Actor (pod worker) і лог gateway.</span><span class="en">A 401 from the gateway is not an egress error: read the Actor's log (the worker pod) and the gateway log.</span></div>
+  <ul class="links"><li><a href="labs/L2.3-byo-harness-adk-go/README.md">L2.3</a> · <a href="labs/L2.3-byo-harness-adk-go/README.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide" data-min="4" data-kind="lecture">
+  <header><h2>A tool call is two events: the call and the result</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-min="3.5" data-kind="lecture">
+  <header><h2>Callbacks hold guards, not authorization</h2></header>
+  <div class="say uk"><p>Чотири hooks: before/after model, before/after tool (поля <code>llmagent.Config</code>). Перший callback з non-nil результатом пропускає виклик і підставляє результат. Приклад: before-tool guard на <code>refund</code> повертає відмову.</p><p><b>Це код у вашому образі: він ловить помилку моделі, а не викликача — не авторизація.</b> Межа, що тримає, — identity і policy на gateway: День 3. Спостереження в L2.3 (2026-12-11): <code>default</code> → «3 pods, all in Ready state»; <code>kube-system</code> → «blocked by policy». Ескіз не компілювали.</p></div>
+  <div class="say en"><p>Four hooks: before and after the model, before and after a tool (fields of <code>llmagent.Config</code>). The first callback to return non-nil skips the call and its result is used. Example: a before-tool guard on <code>refund</code> returns a denial.</p><p><b>This is code in your image: it stops a model mistake, not a caller. It is not authorization.</b> The boundary that holds is identity and policy at the gateway: Day 3. Seen in L2.3 (2026-12-11): <code>default</code> → "3 pods, all in Ready state"; <code>kube-system</code> → "blocked by policy". The sketch was not compiled.</p></div>
+</section>
+
+<section class="slide" data-min="2.5" data-kind="lecture">
+  <header><h2>ADK emits the spans itself; nothing leaves until you install an exporter</h2></header>
+  <div class="say uk"><p>ADK сам створює spans через глобальний OpenTelemetry tracer: <code>invoke_agent</code>, <code>generate_content</code>, <code>execute_tool</code>; графи — ще <code>invoke_workflow</code>, <code>invoke_node</code>. Поки не встановлено exporter, нічого не виходить із процесу. Власний runtime kagent викликає <code>telemetry.Init</code>; <code>main.go</code> з L2.3 — ні.</p><p>Спостерігали 2026-12-11 у Langfuse: spans gateway (26 × <code>POST /v1/chat/completions</code>) і керованого harness (<code>invoke_agent assistant</code>); сервісів <code>adk-go-byo</code> і <code>day2-pi-go</code> немає — образи <code>byo</code> не слали spans. Як читати traces — День 4.</p></div>
+  <div class="say en"><p>ADK creates the spans itself through the global OpenTelemetry tracer: <code>invoke_agent</code>, <code>generate_content</code>, <code>execute_tool</code>; graphs add <code>invoke_workflow</code> and <code>invoke_node</code>. Nothing leaves the process until an exporter is installed. kagent's own runtime calls <code>telemetry.Init</code>; the L2.3 <code>main.go</code> does not.</p><p>Seen in Langfuse on 2026-12-11: the gateway's spans (26 × <code>POST /v1/chat/completions</code>) and the managed harness's (<code>invoke_agent assistant</code>); no service <code>adk-go-byo</code> and no <code>day2-pi-go</code>: the <code>byo</code> images sent no span. How to read traces is Day 4.</p></div>
+  <ul class="links"><li><a href="http://langfuse.localhost:8080">langfuse.localhost:8080</a></li></ul>
+</section>
+
+<section class="slide" data-min="2.5" data-kind="lecture">
+  <header><h2>The Platform gives the sandbox and the plumbing; you own the loop</h2></header>
+  <div class="say uk"><p>Підсумок блоку, міст до наступних двох. <b>Платформа дає:</b> Worker і sandbox, snapshots, suspend на межі task, A2A front, <code>/readyz</code>, TaskStore, bootstrap bundle, <code>session_db_url</code>, egress без ключа, Session/revisions/checkpoints. <b>Ваше:</b> агент (instruction, tools), клієнт моделі і BaseURL, session service і State, callbacks, telemetry, граф, образ за digest.</p><p>Керований harness збирає те саме з ADKConfig; <code>byo</code> — та сама збірка у ваших руках.</p></div>
+  <div class="say en"><p>Block summary, the bridge to the next two. <b>The Platform gives:</b> Worker and sandbox, snapshots, suspend at a task boundary, the A2A front, <code>/readyz</code>, the TaskStore, the bootstrap bundle, <code>session_db_url</code>, egress with no key, Sessions/revisions/checkpoints. <b>You own:</b> the agent (instruction, tools), the model client and its BaseURL, the session service and State, callbacks, telemetry, the graph, the digest-pinned image.</p><p>The managed harness assembles the same pieces from ADKConfig; <code>byo</code> puts that assembly in your hands.</p></div>
+</section>
+
+<section class="slide divider" data-at="12:25" data-min="0.5" data-kind="divider" data-title="4. Your own harness">
+  <header><h2>4. Your own harness</h2></header>
+  <div class="say uk"><p>Блок: власний harness. Спершу чотири типи, потім контракт <code>byo</code>.</p></div>
+  <div class="say en"><p>Block: your own harness. First the four types, then the <code>byo</code> contract.</p></div>
+</section>
+
+<section class="slide" data-min="3" data-kind="lecture">
+  <header><h2>Four harness types</h2></header>
+  <div class="say uk"><p>Рівно один варіант на Harness: <code>kagent</code> (Go/Python ADK), <code>codex</code> (Codex App Server, потрібен Responses API), <code>claude</code> (Claude runtime), <code>byo</code> (ваш образ, весь цикл ваш). Chart створює <code>kagent-default</code>, <code>codex-default</code>, <code>claude-default</code>; Platform може додати Harness pi-go.</p><p>Питання залу: який тип обрати для агента без власного коду?</p></div>
+  <div class="say en"><p>Exactly one variant per Harness: <code>kagent</code> (Go/Python ADK), <code>codex</code> (the Codex App Server, needs the Responses API), <code>claude</code> (the Claude runtime), <code>byo</code> (your image, the whole loop is yours). The chart creates <code>kagent-default</code>, <code>codex-default</code>, <code>claude-default</code>; the Platform can add a pi-go Harness.</p><p>Ask the room: which type for an agent with no custom code?</p></div>
+  <pre><code>kubectl get harnesses -n kagent</code></pre>
+</section>
+
+<section class="slide" data-min="4.5" data-kind="lecture">
+  <header><h2>The byo contract</h2></header>
+  <div class="say uk"><p>Шість пунктів контракту: образ <code>@sha256</code> + явна <code>command</code> (CEL); <code>MaterializeFromBootstrap(ctx, "/config")</code>; приватний A2A на порту 80 і <code>/readyz</code> на 8081 після того, як A2A слухає; tasks через приватний TaskStore (in-memory не вистачить); egress за повними DNS-іменами, модель через agentgateway; та сама версія kagent, що й controller.</p><p>Для Go це все дає <code>app.New</code>. Два правила примушує CRD (digest, command), два — ні: скажіть, що саме.</p></div>
+  <div class="say en"><p>Six points of the contract: the image pinned <code>@sha256</code> plus an explicit <code>command</code> (CEL enforced); <code>MaterializeFromBootstrap(ctx, "/config")</code>; a private A2A server on port 80 and <code>/readyz</code> on 8081 once A2A listens; tasks through the private TaskStore (in-memory is not enough); egress by full DNS names, the model through agentgateway; the same kagent version as the controller.</p><p>For Go, <code>app.New</code> gives all of it. The CRD enforces two rules (digest, command) and not the other two: say which.</p></div>
+  <ul class="links"><li><a href="labs/L2.3-byo-harness-adk-go/README.md">L2.3</a> · <a href="labs/L2.3-byo-harness-adk-go/README.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide" data-min="4" data-kind="lecture">
+  <header><h2>Harness + Agent YAML</h2></header>
+  <div class="say uk"><p>Читайте YAML зверху: <code>byo: {}</code>; <code>workload.image</code> за digest; <code>command</code> обов'язковий; <code>env</code> — лише літерали (secret-backed env у v1.0.1 немає); <code>workerPoolRef</code> і <code>snapshotPolicy.location</code>. Сам Harness ModelConfig не несе.</p><p>Якщо Agent теж не називає ModelConfig, перший чат падає: <code>no such host</code> (немає egress до gateway, бачили 2026-12-07), а з EgressPolicy — HTTP 401 від gateway (немає virtual key, бачили 2026-12-11). Ключа провайдера в агенті немає — він у gateway.</p></div>
+  <div class="say en"><p>Read the YAML top down: <code>byo: {}</code>; <code>workload.image</code> by digest; <code>command</code> is mandatory; <code>env</code> holds literals only (no secret-backed env in v1.0.1); <code>workerPoolRef</code> and <code>snapshotPolicy.location</code>. The Harness itself carries no ModelConfig.</p><p>If the Agent does not name one either, the first chat fails: <code>no such host</code> (no egress to the gateway, seen 2026-12-07), and with an EgressPolicy, HTTP 401 from the gateway (no virtual key, seen 2026-12-11). There is no provider key in the agent; it is in the gateway.</p></div>
+  <ul class="links"><li><a href="labs/L2.3-byo-harness-adk-go/harness-and-agent.yaml">harness-and-agent.yaml</a></li></ul>
+</section>
+
+<section class="slide" data-at="12:37" data-min="6" data-kind="lecture">
+  <header><h2>Four jobs in main.go</h2></header>
+  <div class="say uk"><p>Чотири завдання в <code>main.go</code>: 1) bootstrap config; 2) <b>ваш цикл</b> (<code>llmagent.New</code>) — єдине ваше; 3) session: sqlite на <code>/data</code>, якщо є <code>session_db_url</code>; 4) A2A server + TaskStore + <code>/readyz</code> через <code>app.New</code>.</p><p>Побачено на Platform 2026-12-11 (kagent v1.0.1 + ADK Go v2.9.1): Ready, чат, tool, guard, suspend, а після resume агент пам'ятає ім'я (<code>My name is Ada.</code> → <code>Your name is Ada.</code>). Build і офлайн-тести проходять.</p></div>
+  <div class="say en"><p>Four jobs in <code>main.go</code>: 1) bootstrap config; 2) <b>your loop</b> (<code>llmagent.New</code>), the only part that is yours; 3) sessions: sqlite on <code>/data</code> when <code>session_db_url</code> is set; 4) the A2A server + TaskStore + <code>/readyz</code> through <code>app.New</code>.</p><p>Seen on the Platform 2026-12-11 (kagent v1.0.1 + ADK Go v2.9.1): Ready, chat, tool, guard, suspend, and after the resume the agent remembers the name (<code>My name is Ada.</code> → <code>Your name is Ada.</code>). The build and offline tests pass.</p></div>
+  <ul class="links"><li><a href="labs/L2.3-byo-harness-adk-go/main.go">main.go</a></li><li><a href="labs/L2.3-byo-harness-adk-go/agent.go">agent.go</a></li></ul>
+</section>
+
+<section class="slide" data-min="7" data-kind="lab">
+  <header><h2>Lab L2.3: build, digest-pin, deploy</h2></header>
+  <div class="say uk"><p>Реєстру в Platform немає; atelet тягне образ сам. Лаба бере опублікований образ <code>ghcr.io/dimetron/agent-platform-course/day2-adk-byo@sha256:…</code> за digest: <code>IMAGE_REF=… ./apply.sh</code>. Сирий маніфест відхиляється (<code>REPLACE_IMAGE_REF</code>). Ready приблизно за 24–25 с після apply.</p><p>Власна збірка (<code>docker buildx</code>) потребує registry, доступного atelet по https, — опціонально; запускали 2026-12-11 лише з тимчасовим registry. Домашня робота. Не забудьте: Agent мусить називати <code>default-model-config</code>.</p></div>
+  <div class="say en"><p>The Platform has no registry; the atelet pulls the image itself. The lab uses the published image <code>ghcr.io/dimetron/agent-platform-course/day2-adk-byo@sha256:…</code> by digest: <code>IMAGE_REF=… ./apply.sh</code>. The raw manifest is refused (<code>REPLACE_IMAGE_REF</code>). Ready about 24–25 s after the apply.</p><p>Your own build (<code>docker buildx</code>) needs a registry the atelet can reach over https and is optional; on 2026-12-11 it ran only against a throwaway registry. Homework. Remember: the Agent must name <code>default-model-config</code>.</p></div>
+  <pre><code>export IMAGE_REF=ghcr.io/dimetron/agent-platform-course/day2-adk-byo@sha256:...   # README step 3
+cd course/Day2/labs/L2.3-byo-harness-adk-go &amp;&amp; ./apply.sh
+kubectl get agent adk-go-byo -n kagent</code></pre>
+  <div class="tip"><b>If it fails</b><span class="uk">Перший чат <code>TASK_STATE_FAILED</code> + 401 у логах Actor і gateway → Agent не називає ModelConfig.</span><span class="en">First chat <code>TASK_STATE_FAILED</code> with 401 in the Actor and gateway logs: the Agent names no ModelConfig.</span></div>
+  <ul class="links"><li><a href="labs/L2.3-byo-harness-adk-go/README.md">L2.3</a> · <a href="labs/L2.3-byo-harness-adk-go/README.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide divider" data-at="12:50" data-min="0.5" data-kind="divider" data-title="5. Workflows">
+  <header><h2>5. Workflows</h2></header>
+  <div class="say uk"><p>Графи ADK Go. Модуль M-W — preview: API workflow і <code>adk.declarative/v0.2</code> ще можуть змінитися.</p></div>
+  <div class="say en"><p>ADK Go graphs. Module M-W is a preview: the workflow API and <code>adk.declarative/v0.2</code> may still change.</p></div>
+</section>
+
+<section class="slide" data-min="1.5" data-kind="lecture">
+  <header><h2>Node types, and how the course draws them</h2></header>
+  <div class="say uk"><p>Типи вузлів і як курс їх малює: function/emitting (шестикутник <code>{}</code>), tool, agent (<code>single_turn</code>; task-режим валідатор відхиляє), join (подвійний ромб), parallel worker, dynamic. Routes і fan-outs — це ребра, не вузли: ромби. Форми шлюзів — за BPMN. Легенда однакова на кожній діаграмі графа.</p></div>
+  <div class="say en"><p>Node types and how the course draws them: function/emitting (hexagon <code>{}</code>), tool, agent (<code>single_turn</code>; task mode is rejected by the validator), join (double diamond), parallel worker, dynamic. Routes and fan-outs are edges, not nodes: diamonds. Gateway shapes follow BPMN. The legend is the same on every graph diagram.</p></div>
+</section>
+
+<section class="slide" data-min="3.5" data-kind="diagram">
+  <header><h2>The L2.4 workflow graph in standard blocks</h2></header>
+  <div class="say uk"><p>Граф L2.4, зліва направо. <code>classify</code> — route: обирає гілку за ключем REFUND, BUG або OTHER. <code>prepare</code> розгалужує на дві паралельні перевірки; <code>gather</code> — join, єдине місце, де дозволено fan-in. <code>approve</code> — людина: run завершується як <code>input-required</code>; відповідь відновлює його зі збережених events.</p><p>Частину A (без моделі) і частину B (LLM node) запускали 2026-12-11 на v2.9.1.</p></div>
+  <div class="say en"><p>The L2.4 graph, left to right. <code>classify</code> is a route: it picks one branch by key, REFUND, BUG or OTHER. <code>prepare</code> fans out to two parallel checks; <code>gather</code> is the join, the only legal fan-in. <code>approve</code> is the human: the run ends as <code>input-required</code>; the reply resumes it from persisted events.</p><p>Part A (no model) and part B (the LLM node) ran on 2026-12-11 on v2.9.1.</p></div>
+  <ul class="links"><li><a href="diagrams/agent-graph-workflow.html">diagrams/agent-graph-workflow.html</a></li><li><a href="labs/L2.4-workflow-graph/README.md">L2.4</a> · <a href="labs/L2.4-workflow-graph/README.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide" data-min="2.5" data-kind="lecture">
+  <header><h2>Routing and join in Go</h2></header>
+  <div class="say uk"><p>Routed-ребра з <code>workflow.StringRoute("REFUND")</code>; безумовні ребра <code>prepare → check_policy</code> і <code>prepare → check_history</code> — це fan-out, обидві гілки йдуть у <code>NewJoinNode</code>. Правило: кожна виключна гілка закінчується власним terminal-вузлом; у join не маршрутизуємо умовно.</p></div>
+  <div class="say en"><p>Routed edges with <code>workflow.StringRoute("REFUND")</code>; the unconditional edges <code>prepare → check_policy</code> and <code>prepare → check_history</code> are the fan-out, both branches go into a <code>NewJoinNode</code>. The rule: every exclusive branch ends in its own terminal node; never route conditionally into a join.</p></div>
+  <ul class="links"><li><a href="labs/L2.4-workflow-graph/main.go">L2.4 main.go</a></li></ul>
+</section>
+
+<section class="slide" data-min="2.5" data-kind="lecture">
+  <header><h2>Human in the loop</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-min="2" data-kind="lecture">
+  <header><h2>Validator rules</h2></header>
+  
+  
+  <ul class="links"><li><a href="labs/L2.4-workflow-graph/README.md">L2.4</a> · <a href="labs/L2.4-workflow-graph/README.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide" data-min="3.5" data-kind="lecture">
+  <header><h2>An LLM node labels, code routes; a tool node runs a function</h2></header>
+  <div class="say uk"><p>Два нові види вузлів. <b>LLM node</b> — <code>llmagent</code>, обгорнутий <code>workflow.NewAgentNode</code>: режим <code>single_turn</code>, один turn моделі, <code>OutputKey</code> кладе відповідь у State. Шаблон: модель позначає, код маршрутизує — вузол-функція нормалізує мітку і ставить <code>Event.Routes</code>; мітці не довіряємо без нормалізації.</p><p><b>Tool node</b> (<code>NewNamedToolNode</code>) виконує tool без моделі. <b>LLM node має код (L2.4 частина B, <code>CLASSIFIER=llm</code>) і пройшов 2026-12-11; tool node — дизайн, коду немає.</b> Ескіз не компілювали.</p></div>
+  <div class="say en"><p>Two new node kinds. The <b>LLM node</b> is an <code>llmagent</code> wrapped by <code>workflow.NewAgentNode</code>: mode <code>single_turn</code>, one model turn, <code>OutputKey</code> puts the answer in State. The pattern: the model labels, code routes; a function node normalises the label and sets <code>Event.Routes</code>; never trust a label without normalising it.</p><p>The <b>tool node</b> (<code>NewNamedToolNode</code>) runs a tool with no model. <b>The LLM node has code (L2.4 part B, <code>CLASSIFIER=llm</code>) and passed on 2026-12-11; the tool node is a design with no code.</b> The sketch was not compiled.</p></div>
+  <div class="tip"><b>Run record</b><span class="uk"><code>CLASSIFIER=llm</code>: <code>refund issued</code>, <code>refund declined</code>, <code>BUG</code>, <code>OTHER</code> для чотирьох входів (консоль друкує мітку, не текст черги).</span><span class="en"><code>CLASSIFIER=llm</code>: <code>refund issued</code>, <code>refund declined</code>, <code>BUG</code>, <code>OTHER</code> for the four inputs (the console prints the label, not the queue text).</span></div>
+</section>
+
+<section class="slide" data-min="3" data-kind="lecture">
+  <header><h2>Four patterns, ordered by who decides the next step</h2></header>
+  <div class="say uk"><p>Граф — спосіб сказати, хто вирішує далі. Читайте згори вниз: parallel + join — вирішує код (форма графа); router — модель позначає, код маршрутизує; refinement loop — модель оцінює, код обмежує; human approval — вирішує людина. Кожен щабель віддає ще одне рішення.</p><p>Цикл — ризик вартості: <code>loopagent</code> з <code>MaxIterations 0</code> = без ліміту, sentinel-помилки для вичерпаного циклу немає — пишіть власний ліміт. <b>Refinement loop і tool node — дизайн, не запускали.</b></p></div>
+  <div class="say en"><p>A graph is a way to say who decides what happens next. Read the table top down: parallel + join, the code decides (the shape of the graph); router, the model labels and the code routes; refinement loop, the model judges and the code bounds; human approval, the human decides. Each rung hands one more decision away from your code.</p><p>The loop is the cost risk: <code>loopagent</code> with <code>MaxIterations 0</code> means unlimited, and there is no sentinel error for an exhausted loop, so write your own bound. <b>The refinement loop and the tool node are designs, not run.</b></p></div>
+</section>
+
+<section class="slide" data-min="1.5" data-kind="lecture">
+  <header><h2>A graph of steps is not yet a multi-agent system</h2></header>
+  <div class="say uk"><p>Це не наш запуск: стаття лише прочитана (abstract і threats to validity). 443 open-source системи на LangGraph: 67,3% — fixed workflow або один агент; 40,7% завищують число агентів; лише три дають ролі власний контейнер. Висновок наш (<code>inferred</code>): граф у одному <code>byo</code>-образі — це один Agent (спільні процес, Session, межа ізоляції).</p><p>Питання залу: де на вашій діаграмі проходить межа ізоляції? Dedicated subagents у v1.0.1 не реалізовані.</p></div>
+  <div class="say en"><p>This is not our run: the paper was only read (abstract and threats to validity). 443 open-source LangGraph systems: 67.3% are fixed workflows or single-agent apps; 40.7% overstate the number of agents; only three give a role its own container. The conclusion is ours (<code>inferred</code>): a graph in one <code>byo</code> image is one Agent (shared process, Session, isolation boundary).</p><p>Ask the room: where does the isolation boundary run on your diagram? Dedicated subagents are not implemented in v1.0.1.</p></div>
+  <ul class="links"><li><a href="https://arxiv.org/abs/2612.05071">arXiv 2612.05071</a></li></ul>
+</section>
+
+<section class="slide" data-min="4" data-kind="demo">
+  <header><h2>Demo 2 / Lab L2.4: run it locally</h2></header>
+  <div class="say uk"><p>Демо без кластера, моделі й мережі. Спершу тести (10 мають пройти), потім консоль: введіть <code>refund for invoice 42</code>, потім <code>yes</code>. Очікуємо: питання <code>Approve refund? (policy: … | history: …) Answer yes or no.</code>, потім <code>refund issued</code>. З <code>no</code> — <code>refund declined</code>; з <code>the app crashed</code> — <code>bug queue: the app crashed</code>.</p><p>Побачено 2026-12-11: 10 тестів, усі гілки. Перегляньте і тести з невалідними графами. Частина B (<code>CLASSIFIER=llm</code>) потребує port-forward до gateway і virtual key в <code>OPENAI_API_KEY</code>; без нього — 401.</p></div>
+  <div class="say en"><p>A demo with no cluster, no model and no network. Tests first (10 should pass), then the console: type <code>refund for invoice 42</code>, then <code>yes</code>. Expect the question <code>Approve refund? (policy: … | history: …) Answer yes or no.</code>, then <code>refund issued</code>. With <code>no</code>, <code>refund declined</code>; with <code>the app crashed</code>, <code>bug queue: the app crashed</code>.</p><p>Seen 2026-12-11: 10 tests, every branch. Look at the tests with invalid graphs too. Part B (<code>CLASSIFIER=llm</code>) needs a port-forward to the gateway and a virtual key in <code>OPENAI_API_KEY</code>; without it, 401.</p></div>
+  <pre><code>cd course/Day2/labs/L2.4-workflow-graph
+go test ./... &amp;&amp; go run . console
+# type: refund for invoice 42     then: yes</code></pre>
+  <div class="tip"><b>Timebox 5 min</b><span class="uk">Fallback: транскрипт у Lecture.md. Потрібен Go 1.27.5; <code>go: … requires go >= 1.27.5</code> = старий toolchain.</span><span class="en">Fallback: the transcript in Lecture.md. Needs Go 1.27.5; <code>go: … requires go >= 1.27.5</code> means an old toolchain.</span></div>
+  <ul class="links"><li><a href="labs/L2.4-workflow-graph/README.md">L2.4</a> · <a href="labs/L2.4-workflow-graph/README.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide" data-min="0.5" data-kind="lecture">
+  <header><h2>Where this goes next: Day 3 governs the graph, Day 4 writes it as YAML</h2></header>
+  <div class="say uk"><p>Куди далі. День 3: tool node викликає MCP-сервер через agentgateway з identity викликача, плюс guard callback і крок схвалення людиною. День 4: той самий граф як YAML <code>adk.declarative/v0.2</code> із CEL (на v1.0.1 запікається в <code>byo</code> образ), потім цикл оцінки traces у Langfuse — <b>поки лише дизайн</b>. Go API лишається еталоном.</p></div>
+  <div class="say en"><p>Where this goes. Day 3: a tool node calls an MCP server through agentgateway with the caller's identity, plus a guard callback and a human approval step. Day 4: the same graph as a YAML document, <code>adk.declarative/v0.2</code>, with CEL (on v1.0.1 it is baked into a <code>byo</code> image), then a loop that scores traces in Langfuse, <b>a design for now</b>. The Go API stays the reference.</p></div>
+</section>
+
+<section class="slide" data-at="13:15" data-min="3" data-kind="lecture">
+  <header><h2>Shared vs Dedicated subagents</h2></header>
+  <div class="say uk"><p>Shared працює: <code>tools[].subAgent.templateRef</code>, компілюється в один runtime батьківського Harness. Dedicated (<code>agentRef</code>, власний Harness і Session через A2A) — відкладено, у served API його немає. <code>agenttool.New</code> з ADK — ні Shared, ні Dedicated: окремий runner з in-memory session. Remote A2A tool — допоміжний засіб runtime, не делегування платформи.</p></div>
+  <div class="say en"><p>Shared works: <code>tools[].subAgent.templateRef</code>, compiled into one runtime under the parent's Harness. Dedicated (<code>agentRef</code>, own Harness and Session over A2A) is deferred; it is absent from the served API. ADK's <code>agenttool.New</code> is neither Shared nor Dedicated: its own runner with an in-memory session. A remote A2A tool is a runtime helper, not platform delegation.</p></div>
+</section>
+
+<section class="slide" data-min="2" data-kind="lecture">
+  <header><h2>Why no graph on the managed harness</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-at="13:20" data-min="0" data-kind="reading" data-title="Reading, not shown live (pre-reading)">
+  <header><h2>Reading, not shown live</h2></header>
+  <div class="say uk"><p><b>Pre-reading, наживо пропускаємо.</b> Розділ слайдів, куди перенесено те, що не вміщається наживо; усе є в Lecture.md під «Reading, not shown live». Скажіть вголос: слайди 52–57 — учасникам заздалегідь, у залі йдемо до застережень (слайд 58).</p></div>
+  <div class="say en"><p><b>Pre-reading, skip live.</b> A section of slides that holds what does not fit live; all of it is in Lecture.md under "Reading, not shown live". Say aloud: slides 52–57 go to the learners beforehand, and in the room we go straight to the caveats (slide 58).</p></div>
+  <ul class="links"><li><a href="Lecture.md">Lecture.md</a> · <a href="Lecture.uk.md">UK</a></li></ul>
+</section>
+
+<section class="slide" data-min="0" data-kind="reading">
+  <header><h2>What lives where</h2></header>
+  <div class="say uk"><p><b>Pre-reading, наживо пропускаємо.</b> Revision хешується разом із класом sandbox; ActorTemplate живе в Substrate (gRPC + PostgreSQL), не CRD; bootstrap bundle до 256 KiB; невдала компіляція лишає останню добру revision.</p></div>
+  <div class="say en"><p><b>Pre-reading, skip live.</b> A Revision is hashed together with the sandbox class; the ActorTemplate lives in Substrate (gRPC + PostgreSQL), not a CRD; the bootstrap bundle is capped at 256 KiB; a failed compile leaves the last good revision.</p></div>
+</section>
+
+<section class="slide" data-min="0" data-kind="reading">
+  <header><h2>Snapshots land in the shared S3 store</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-min="0" data-kind="reading">
+  <header><h2>Density and oversubscription</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-min="0" data-kind="reading">
+  <header><h2>A snapshot is a gVisor checkpoint</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-min="0" data-kind="reading">
+  <header><h2>Further reading, cite only</h2></header>
+  <div class="say uk"><p><b>Pre-reading, наживо пропускаємо.</b> Лише посилання. Кредит назвіть вголос: Christian Posta, <i>Agent Substrate</i>, приклади в <code>solo-io/substrate-book-src</code>. Ще Michael Levan, <code>Agentic-AI-The-Hard-Way</code>, папка <code>isolated-agent-substrate/</code>. У репозиторії Levan ліцензії немає: посилаємося, не копіюємо, не запускали.</p></div>
+  <div class="say en"><p><b>Pre-reading, skip live.</b> Links only. Say the credit aloud: Christian Posta, <i>Agent Substrate</i>, examples in <code>solo-io/substrate-book-src</code>. Also Michael Levan, <code>Agentic-AI-The-Hard-Way</code>, folder <code>isolated-agent-substrate/</code>. Levan's repository has no licence: linked, not copied, not run.</p></div>
+  <ul class="links"><li><a href="https://github.com/solo-io/substrate-book-src">solo-io/substrate-book-src</a></li></ul>
+</section>
+
+<section class="slide" data-min="0" data-kind="reading">
+  <header><h2>The claude and codex harnesses side by side</h2></header>
+  
+  
+  <ul class="links"><li><a href="diagrams/harness-claude-codex.html">diagrams/harness-claude-codex.html</a></li></ul>
+</section>
+
+<section class="slide" data-at="13:20" data-min="3" data-kind="lecture" data-title="Wrap-up: caveats, checkpoint, homework">
+  <header><h2>Caveats (1 of 2)</h2></header>
+  
+  
+</section>
+
+<section class="slide" data-min="2" data-kind="lecture">
+  <header><h2>Caveats (2 of 2)</h2></header>
+  <div class="say uk"><p>Другий слайд застережень. Керований harness лінкує ADK v2.6.0, код курсу — v2.9.1; обидва працювали разом. <b>Не запускали (дизайн):</b> MCP toolset у L2.3, refinement loop і tool node у L2.4. CRD — <code>v1alpha3</code>; цифри щільності й затримки — заяви проєкту. M-W — preview; <code>adk.declarative/v0.2</code> — наш локальний дизайн. Збірка образів потребує кількох ГБ диска.</p></div>
+  <div class="say en"><p>The second caveats slide. The managed harness links ADK v2.6.0, the course code v2.9.1; both ran together. <b>Not run (designs):</b> the MCP toolset in L2.3, the refinement loop and the tool node in L2.4. CRDs are <code>v1alpha3</code>; density and latency figures are project claims. M-W is a preview; <code>adk.declarative/v0.2</code> is our local design. Image builds need several GB of disk.</p></div>
+</section>
+
+<section class="slide" data-min="3" data-kind="lecture">
+  <header><h2>Checkpoint</h2></header>
+  <div class="say uk"><p>Шість питань для чату, по одному рядку; відповіді: revision і закріплення Session; чому <code>/data</code> переживає suspend, а пам'ять процесу ні (fidelity); повний Worker → 503, звільняє запит suspend іншого Actor; turn закінчується на першому фінальному event, результат tool несе function-response event; guard — before-tool callback, але не авторизація; правила <code>byo</code>, що їх примушує CRD; <code>ErrUnsupportedFanIn</code>; чому керований harness не запускає граф.</p></div>
+  <div class="say en"><p>Six questions for the chat, one line each; the answers: revisions and Session pinning; why <code>/data</code> survives suspend and process memory does not (fidelity); a full Worker gives 503 and another Actor's suspend frees the parked request; a turn ends at the first final event and a tool result rides a function-response event; a guard is a before-tool callback but not authorization; the <code>byo</code> rules the CRD enforces; <code>ErrUnsupportedFanIn</code>; why the managed harness cannot run a graph.</p></div>
+</section>
+
+<section class="slide" data-min="2" data-kind="lecture">
+  <header><h2>Next: Day 3 — governed traffic, security, extensions</h2></header>
+  <div class="say uk"><p>Наступна дія — лаби за порядком: L2.1 (trace), L2.2, L2.3 (опублікований образ за digest), L2.4 (локально, preview). Необов'язково: L2.5 (pi-go як <code>byo</code>). Усі п'ять пройшли на Platform 2026-12-11. Дизайн-розділи L2.3 і L2.4 — лише читання. Записуйте, що побачили на кожному checkpoint. День 3 — керований трафік, безпека, розширення.</p></div>
+  <div class="say en"><p>The next action: the labs in order, L2.1 (the trace), L2.2, L2.3 (the published image by digest), L2.4 (local, preview). Optional: L2.5 (pi-go as <code>byo</code>). All five passed on the Platform on 2026-12-11. The design sections of L2.3 and L2.4 are reading only. Write down what you saw at each checkpoint. Day 3 is governed traffic, security, extensions.</p></div>
+  <ul class="links"><li><a href="labs/README.md">labs/README</a> · <a href="labs/README.uk.md">UK</a></li><li><a href="labs/L2.5-pi-go-byo/README.md">L2.5</a> · <a href="labs/L2.5-pi-go-byo/README.uk.md">UK</a></li><li><a href="../Day3/Lecture.md">Day 3</a></li></ul>
+</section>
+
+<section class="materials" id="materials" data-title="Materials / Матеріали">
+  <h2><span class="uk">Усі матеріали</span><span class="en">All materials</span></h2>
+
+  <h3><span class="uk">Курс</span><span class="en">Course</span></h3>
+  <ul>
+    <li><a href="slides.html">Day 2 slides</a> · <a href="Lecture.md">Lecture.md</a> · <a href="Lecture.uk.md">Lecture.uk.md</a></li>
+    <li><a href="labs/README.md">Labs L2.1–L2.5</a> · <a href="labs/README.uk.md">UK</a></li>
+    <li><a href="../Day1/lecture.html">Day 1 companion</a> · <a href="../platform/README.md">The Platform repo (course/platform)</a> · <a href="../platform/platform-lock.json">platform-lock.json</a></li>
+    <li><a href="../README.md">Course overview, four Days</a> · <a href="../README.uk.md">UK</a></li>
+  </ul>
+
+  <h3><span class="uk">Діаграми (відкрити на весь екран)</span><span class="en">Diagrams (open full screen)</span></h3>
+  <ul>
+    <li><a href="diagrams/run-layer-zoom.html">run-layer-zoom</a> · <a href="diagrams/agent-to-golden-snapshot.html">agent-to-golden-snapshot</a> · <a href="diagrams/actor-lifecycle-moves.html">actor-lifecycle-moves</a> · <a href="diagrams/many-actors-few-workers.html">many-actors-few-workers</a> · <a href="diagrams/actor-states.html">actor-states</a> · <a href="diagrams/snapshot-fidelity.html">snapshot-fidelity</a> · <a href="diagrams/agent-graph-workflow.html">agent-graph-workflow</a> · <a href="diagrams/harness-claude-codex.html">harness-claude-codex</a></li>
+  </ul>
+
+  <h3><span class="uk">Лаби і запис запуску</span><span class="en">Labs and the run record</span></h3>
+  <ul>
+    <li><a href="labs/L2.1-trace-revision/README.md">L2.1</a> · <a href="labs/L2.1-trace-revision/README.uk.md">UK</a> · <a href="labs/L2.2-harness-and-template/README.md">L2.2</a> · <a href="labs/L2.2-harness-and-template/README.uk.md">UK</a> · <a href="labs/L2.3-byo-harness-adk-go/README.md">L2.3</a> · <a href="labs/L2.3-byo-harness-adk-go/README.uk.md">UK</a> · <a href="labs/L2.4-workflow-graph/README.md">L2.4</a> · <a href="labs/L2.4-workflow-graph/README.uk.md">UK</a> · <a href="labs/L2.5-pi-go-byo/README.md">L2.5</a> · <a href="labs/L2.5-pi-go-byo/README.uk.md">UK</a></li>
+    
+  </ul>
+
+  <h3><span class="uk">UI Platform</span><span class="en">Platform UIs</span></h3>
+  <ul>
+    <li><a href="http://argocd.localhost:8080">argocd.localhost:8080</a> · <a href="http://kagent.localhost:8080">kagent.localhost:8080</a> · <a href="http://agentgateway.localhost:8080">agentgateway.localhost:8080</a> · <a href="http://langfuse.localhost:8080">langfuse.localhost:8080</a></li>
+  </ul>
+
+  <h3><span class="uk">Документація компонентів</span><span class="en">Component docs</span></h3>
+  <ul>
+    <li><a href="https://github.com/kagent-dev/kagent/tree/v1.0.1/docs/architecture">kagent v1.0.1 architecture docs</a> · <a href="https://github.com/kagent-dev/substrate/tree/v1.0.1">kagent-dev/substrate v1.0.1</a> · <a href="https://github.com/agentgateway/agentgateway/tree/v1.8.1">agentgateway v1.8.1</a></li>
+    <li><a href="https://github.com/google/adk-go">ADK Go</a> · <a href="https://github.com/google/adk-go/releases/tag/v2.9.1">v2.9.1</a> · <a href="https://google.github.io/adk-docs/">ADK docs</a> · <a href="https://a2a-protocol.org/">A2A</a></li>
+  </ul>
+</section>
+
+</main>
+
+<aside class="preview">
+  <div class="frame"><iframe id="pv" title="Slide preview" src="slides.html?built#1"></iframe></div>
+  <div class="bar"><span id="pvn">1</span><span class="sp" style="flex:1"></span><a class="btn" id="pvopen" href="slides.html#1" target="deck"><span class="uk">Слайди тут</span><span class="en">Deck here</span></a></div>
+  <div class="next" id="pvnext"></div>
+  <div class="keys">J / K: <span class="uk">наступна / попередня</span><span class="en">next / previous</span> · O: <span class="uk">відкрити слайд</span><span class="en">open slide</span> · L: UK/EN · T: <span class="uk">таймер</span><span class="en">timer</span></div>
+</aside>
+</div>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const cards = [...document.querySelectorAll("main > section.slide")];
+  const all = [...document.querySelectorAll("main > section")];
+  const pv = document.getElementById("pv"), pvn = document.getElementById("pvn"), pvopen = document.getElementById("pvopen"), pvnext = document.getElementById("pvnext");
+  const toc = document.getElementById("toc"), clock = document.getElementById("clock");
+
+  // Slide numbers come from the order of the cards, so they match slides.html.
+  const toMin = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+  const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`;
+  let t = null;
+  cards.forEach((c, i) => {
+    const n = i + 1; c.id = `s${n}`; c.dataset.n = n;
+    if (c.dataset.at) t = toMin(c.dataset.at);
+    c.dataset.plan = t;
+    const head = c.querySelector("header");
+    head.insertAdjacentHTML("afterbegin",
+      `<span class="n">${n}</span><span class="at">${fmt(t)}</span><span class="kind ${c.dataset.kind || "lecture"}">${c.dataset.kind || "lecture"}</span><span class="min">${c.dataset.min || 1} min</span>`);
+    t += Number(c.dataset.min || 1);
+  });
+
+  // Table of contents: dividers, breaks, prep and materials.
+  all.forEach((s) => {
+    if (!s.dataset.title) return;
+    if (!s.id) s.id = "x" + Math.random().toString(36).slice(2, 7);
+    const at = s.dataset.at || (s.dataset.plan ? fmt(+s.dataset.plan) : "");
+    toc.insertAdjacentHTML("beforeend", `<a href="#${s.id}" data-for="${s.id}"><span class="t">${at}</span>${s.dataset.title}</a>`);
+  });
+
+  let active = null;
+  function activate(c, scroll) {
+    if (!c || c === active) return;
+    active?.classList.remove("active"); active = c; c.classList.add("active");
+    const n = c.dataset.n;
+    pv.src = `slides.html?built#${n}`; pvopen.href = `slides.html#${n}`; pvn.textContent = `${n} / ${cards.length}`;
+    const nx = cards[n];
+    pvnext.innerHTML = nx ? `→ ${nx.dataset.n}. ${nx.querySelector("h2").textContent}` : "";
+    if (scroll) c.scrollIntoView({ behavior: "smooth", block: "start" });
+    tick();
+  }
+  cards.forEach((c) => c.addEventListener("click", (e) => { if (!e.target.closest("a")) activate(c, false); }));
+
+  // Follow the reader: the card nearest the top of the viewport becomes active.
+  const io = new IntersectionObserver((es) => {
+    const vis = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (vis[0] && !stepping) activate(vis[0].target, false);
+  }, { rootMargin: "-80px 0px -60% 0px" });
+  cards.forEach((c) => io.observe(c));
+  let stepping = false;
+  function step(d) {
+    const i = active ? cards.indexOf(active) : -1;
+    const c = cards[Math.max(0, Math.min(cards.length - 1, i + d))];
+    stepping = true; activate(c, true); setTimeout(() => (stepping = false), 600);
+  }
+
+  // Language
+  const setLang = (l) => { root.dataset.lang = l; root.lang = l; localStorage.setItem("d2-lang", l); };
+  setLang(localStorage.getItem("d2-lang") || "uk");
+  document.getElementById("lang").onclick = () => setLang(root.dataset.lang === "uk" ? "en" : "uk");
+
+  // Timer: wall clock vs the plan of the active card (plan starts 11:00).
+  const go = document.getElementById("go");
+  let start = Number(localStorage.getItem("d2-start")) || 0;
+  function tick() {
+    if (!start) { clock.textContent = new Date().toTimeString().slice(0, 5); return; }
+    const el = (Date.now() - start) / 60000, now = toMin("11:00") + el;
+    let s = fmt(now);
+    if (active) {
+      const d = Math.round(now - Number(active.dataset.plan));
+      s += ` <span class="${d > 2 ? "late" : "ok"}">${d >= 0 ? "+" : ""}${d}m</span>`;
+    }
+    clock.innerHTML = s;
+  }
+  function toggleTimer() {
+    start = start ? 0 : Date.now();
+    start ? localStorage.setItem("d2-start", start) : localStorage.removeItem("d2-start");
+    go.setAttribute("aria-pressed", String(!!start)); tick();
+  }
+  go.setAttribute("aria-pressed", String(!!start));
+  go.onclick = toggleTimer;
+  setInterval(tick, 15000); tick();
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input,textarea")) return;
+    const k = e.key.toLowerCase();
+    if (k === "j") step(1);
+    else if (k === "k") step(-1);
+    else if (k === "o" && active) window.open(`slides.html#${active.dataset.n}`, "deck");
+    else if (k === "l") setLang(root.dataset.lang === "uk" ? "en" : "uk");
+    else if (k === "t") toggleTimer();
+  });
+
+  const h = /^#s(\d+)$/.exec(location.hash);
+  activate(cards[h ? h[1] - 1 : 0], !!h);
+})();
+</script>
+</body>
+</html>

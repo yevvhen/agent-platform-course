@@ -1,0 +1,50 @@
+# Day 2 · one Actor, four moves: create, resume, suspend, fork from a Tag.
+# Sources (the flow follows the examples of Christian Posta's Agent Substrate book, solo-io/substrate-book-src e655c83, Apache-2.0):
+#  course/Day2/Lecture.md §3.1 — Ch 3: new Actors start SUSPENDED with no Worker; resume puts one on a Worker; suspend then resume
+#    keeps step, transcript and files; Ch 5: Tag step-6-review, an Actor forked from it resumes at step 6 (MEMORY fidelity);
+#    VOLUMES fidelity resets the step to 0 but the repaired file stays (DurableDir); snapshots go to bucket ate-snapshots
+#  docs/adr/0017 (book reused by reference), docs/adr/0010 (one S3 store); GLOSSARY.md — Actor, Worker, Suspend, Snapshot fidelity, DurableDir
+title: {text: "One Actor, four moves: create, resume, suspend, fork.", highlight: ["One", "Actor,"], at: 0, size: 40}
+punchline: {text: "Create, resume, suspend, fork: the whole lifecycle is snapshots.", underline: "the whole lifecycle is snapshots.", at: 11.6, size: 36}
+hold: 3
+nodes:
+  - {id: s3, icon: db, label: "S3 store · bucket ate-snapshots", x: 110, y: 150, w: 1380, h: 70, style: bar, role: amber, at: 1.0}
+  - {id: wk, sub: "Worker", x: 500, y: 300, w: 330, h: 170, style: soft, role: muted, size: 19, at: 1.5}
+  - {id: a1, icon: box, label: "Actor", small: ["SUSPENDED · no Worker"], x: 110, y: 340, w: 270, h: 90, style: dashed, role: product, at: 3.0}
+  - {id: ar, icon: box, label: "Actor · RUNNING", x: 535, y: 360, w: 260, h: 70, style: dashed, role: product, size: 22, at: 4.8}
+  - {id: tg, label: "Tag", small: ["a named snapshot"], x: 950, y: 340, w: 220, h: 90, role: product, tint: 0.1, at: 8.0}
+  - {id: fk, icon: box, label: "Forked Actor", small: ["starts from the Tag"], x: 1225, y: 340, w: 265, h: 90, style: dashed, role: success, at: 9.3}
+edges:
+  - {id: e1, from: a1, to: wk, fromSide: r, toSide: l, role: ingress, at: 4.0, dur: 0.5}
+  - {id: e2, from: ar, to: s3, fromSide: t, toSide: b, fromOffset: 0, toOffset: -135, role: ingress, label: "snapshot", labelX: 680, labelY: 262, labelAnchor: start, labelSize: 18, at: 5.8, dur: 0.6}
+  - {id: e3, from: s3, to: tg, fromSide: b, toSide: t, fromOffset: 260, toOffset: 0, role: product, at: 7.4, dur: 0.5}
+  - {id: e4, from: tg, to: fk, role: success, at: 8.7, dur: 0.5}
+pills:
+  - {text: "resume", edge: e1, role: ingress, at: 4.1, dur: 0.6, rest: hide}
+  - {text: "suspend", edge: e2, role: ingress, at: 5.9, dur: 0.8, rest: hide}
+  - {text: "Tag", edge: e3, role: product, at: 7.5, dur: 0.6, rest: hide}
+  - {text: "fork", edge: e4, role: success, at: 8.8, dur: 0.5, rest: hide}
+notes:
+  - {text: "kubectl ate create", x: 245, y: 322, anchor: middle, role: ingress, at: 3.1, size: 18}
+  - {text: "✓ Worker freed", x: 665, y: 500, anchor: middle, role: product, at: 6.9, size: 20}
+columns:
+  - x: 110
+    y: 640
+    w: 640
+    role: ingress
+    heading: "Create, resume, suspend"
+    at: 2.8
+    steps:
+      - {text: "new Actors start SUSPENDED", at: 3.4}
+      - {text: "resume: a Worker runs the Actor", at: 4.9}
+      - {text: "suspend: snapshot, Worker freed", at: 6.4}
+  - x: 860
+    y: 640
+    w: 640
+    role: success
+    heading: "Snapshots and forks"
+    at: 7.2
+    steps:
+      - {text: "a Tag names one snapshot", at: 8.2}
+      - {text: "a fork resumes from the Tag", at: 9.5}
+      - {text: "VOLUMES fidelity keeps files, not processes", at: 10.2}

@@ -53,3 +53,9 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: observability
+---
+# The Tailscale Add-on (ADR-0003). Empty unless the Add-on is on.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tailscale

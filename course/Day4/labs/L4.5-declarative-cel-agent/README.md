@@ -1,6 +1,6 @@
 # L4.5 — A declarative CEL agent: run the course harness, break the document, preview `workflowFrom`
 
-> Українською: [README.uk.md](README.uk.md). Optional homework, about 2 h. The harness it uses is the course's own, in [`course/harness/workflow-agent/`](../../../harness/workflow-agent/README.md). Run note: `research/dry-runs/LAB-RUN-workflow-agent-2026-12-07.md`. The example document is `course/harness/workflow-agent/examples/llm-router.yaml` (from `dimetron/kagent@5e0ffea3`, Apache-2.0; attribution is kept in that folder, so this lab holds no copy). Lecture: [Day 4, block 5](../../Lecture.md).
+> Українською: [README.uk.md](README.uk.md). Optional homework, about 2 h. The harness it uses is the course's own, in [`course/harness/workflow-agent/`](../../../harness/workflow-agent/README.md). The example document is `course/harness/workflow-agent/examples/llm-router.yaml` (from `dimetron/kagent@5e0ffea3`, Apache-2.0; attribution is kept in that folder, so this lab holds no copy). Lecture: [Day 4, block 5](../../Lecture.md).
 
 **Goal.** Run a workflow written as an `adk.declarative/v0.2` YAML document (CEL for routing, `llm` nodes for model calls) on stock kagent `v1.0.1` as a `byo` image, break the document on purpose, and see what the controller path (`workflowFrom`, preview) would add.
 

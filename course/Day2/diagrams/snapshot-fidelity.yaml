@@ -4,7 +4,7 @@
 #  course/Day2/Lecture.md §3.3 "Snapshot fidelity" (cumulative VOLUMES < ROOTFS < MEMORY; kagent templates and Sessions use VOLUMES;
 #    snapshot objects land in the shared S3 store, bucket ate-snapshots), §3.1 Ch 5 (book repo-workbench = MEMORY fidelity, 12 snapshot objects;
 #    VOLUMES fidelity copy resets the step to 0, the file stays), §5 (only VOLUMES fidelity checkpoints can be forked)
-#  docs/adr/0010 (one S3 store). Book numbers are the book lab's, adapters not built.
+#  docs/adr/0010 (one S3 store). Revised 2026-12-11: book-specific numbers removed.
 title: {text: "kagent snapshots keep /data, not processes.", highlight: ["/data,", "not", "processes."], at: 0}
 punchline: {text: "kagent suspends with VOLUMES fidelity. Processes die; /data survives.", underline: "Processes die; /data survives.", at: 11.4, size: 36}
 hold: 3
@@ -13,7 +13,7 @@ nodes:
   - {id: rfs, label: "ROOTFS fidelity", small: ["level 2"], x: 110, y: 290, w: 400, h: 100, role: ingress, at: 3.2}
   - {id: vol, label: "VOLUMES fidelity", small: ["level 1"], x: 110, y: 420, w: 400, h: 100, role: success, badge: {text: "kagent", role: success, at: 6.4}, at: 1.2}
   - {id: s3, icon: db, label: "S3 store", small: ["bucket ate-snapshots"], x: 1150, y: 450, w: 340, h: 100, role: amber, at: 7.0}
-  - {id: book, label: "The book's template", labelPos: top, labelTop: 12, lines: ["MEMORY fidelity: 12 snapshot objects", "VOLUMES fidelity copy: step resets to 0,", "the repaired file stays (DurableDir)"], x: 1000, y: 160, w: 490, h: 150, style: soft, role: muted, size: 20, lineSize: 18, at: 8.6}
+  - {id: book, label: "Two templates, two choices", labelPos: top, labelTop: 12, lines: ["raw Substrate default: MEMORY fidelity", "kagent: VOLUMES fidelity, so the process", "restarts and the files stay (DurableDir)"], x: 1000, y: 160, w: 490, h: 150, style: soft, role: muted, size: 20, lineSize: 18, at: 8.6}
 edges:
   - {id: up, from: vol, to: s3, fromSide: r, toSide: l, fromOffset: 30, role: amber, at: 7.2, dur: 0.6}
 pills:
@@ -22,7 +22,6 @@ notes:
   - {text: "DurableDir contents: /data", x: 560, y: 462, role: success, italic: false, size: 22, at: 2.0}
   - {text: "+ container rootfs writes since boot", x: 560, y: 338, role: ingress, italic: false, size: 22, at: 3.8}
   - {text: "+ process tree and RAM", x: 560, y: 208, role: product, italic: false, size: 22, at: 5.2}
-  - {text: "book values, adapters not built", x: 1490, y: 345, anchor: end, role: amber, italic: true, size: 18, at: 8.8}
 columns:
   - x: 110
     y: 620

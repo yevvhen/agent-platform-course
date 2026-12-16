@@ -17,12 +17,12 @@
 | UI agentgateway | його адмін-UI доступний за oauth2-proxy і Keycloak |
 | Як слухач потрапляє в UI | `http://<name>.localhost:8080` через другий `Gateway` agentgateway, `platform-ingress`; без port-forward |
 | Звідки ArgoCD читає Platform repo на Day 1 | Gitea всередині кластера, яку наповнює bootstrap; GitHub на Day 1 не потрібен |
-| Порядок waves із розділу 3.3 | 8 waves, 20 Applications; таблиця в лабі L1.1 — та, що виконувалась |
+| Порядок waves із розділу 3.3 | waves від -1 до 8, 27 Applications: таблиця в лабі L1.1 |
 | Go | обов'язковий інструмент: агенти цього курсу написані на Go з ADK |
 
 Досі не побудовано: cert-manager, OTel Collector, Langfuse, agentevals, CI runner, dev container. Досі не перевірено: виклик моделі, Codespace.
 
-**Для заняття:** перша демонстрація після встановлення — вхід (лаба L1.1, частина C): один вхід у Keycloak, три застосунки. Це робить шар ідентичності видимим уже на Day 1 і готує Day 3.
+**Для заняття:** перша демонстрація після встановлення — вхід (лаба L1.1, частина C): один вхід у Keycloak, чотири застосунки (ArgoCD, UI kagent, UI agentgateway, Langfuse). Це робить шар ідентичності видимим уже на Day 1 і готує Day 3.
 
 ## Оновлення 2026-12-04 — перший записаний прогін
 
@@ -35,7 +35,7 @@
 | Job для pools Substrate під ArgoCD | працює як Sync hook Job у власному Application на wave 1, з in-cluster credentials |
 | kagent і Substrate на CloudNativePG | — |
 | Назви namespaces Platform | `argocd`, `kagent`, `ate-system`, `podcertificate-controller-system`, `cnpg-system`, `agentgateway-system` |
-| Порядок waves із розділу 3.3 | 8 waves, 16 Applications; таблиця в лабі L1.1 — та, що реально виконалась |
+| Порядок waves із розділу 3.3 | waves від -1 до 8, 27 Applications: таблиця в лабі L1.1 |
 | Поле автентифікації `AgentgatewayBackend` | `policies.auth.secretRef` контролер приймає; трафік через нього |
 
 **Досі не побудовано:** Keycloak і SSO, cert-manager, OTel Collector, Langfuse, agentevals, CI runner, dev container. Розділи про них лишаються цільовим дизайном. **Досі не запускали:** Codespace, виклик моделі, trace у Langfuse, suspend і resume, Simple install.
@@ -285,7 +285,7 @@ sequenceDiagram
 
 | | |
 |---|---|
-| Команда | додати `labs/L1.4-hello-agent/hello.yaml` у Platform repo і дати ArgoCD синхронізувати; потім `labs/L1.4-hello-agent/chat.sh`; потім відкрити Langfuse на localhost |
+| Команда | `kubectl --context kind-platform apply -f labs/L1.4-hello-agent/hello.yaml`; потім `labs/L1.4-hello-agent/chat.sh`; потім знайти Session у Langfuse на `http://langfuse.localhost:8080` |
 | Очікується (inferred) | `Ready` після короткого очікування; відповідь із двох речень; один trace запиту в Langfuse |
 | Time box | 15 хв |
 | Fallback | `kubectl apply -f hello.yaml` напряму (не GitOps, але вчить тих самих об'єктів); якщо gateway не працює, вкажіть Agent на `default-model-config` і скажіть, що ви втрачаєте: контроль ключів і єдине місце для policy |
@@ -349,13 +349,13 @@ stateDiagram-v2
 - це один імперативний CLI, тож лаби були б скриптами, а не «змінити Git, дивитись sync»;
 - він ставить лише kagent і Substrate (та вбудований PostgreSQL). Решту Platform він не замінює: Keycloak, CNPG, S3 store, Collector, Langfuse, agentevals і runner лишаються Application в ArgoCD.
 
-Чому він усе ж є на Day 1: коли sync наживо падає, учень усе одно дістає робочий Agent (лаба L1.2, чий зміст збережено саме для цієї ролі). Для щоденного використання він не застосовується ніколи. Simple install замінює лише kagent, Substrate і його базу; ArgoCD і далі синхронізує всі інші Application з того самого Platform repo. Production install учень перебудовує як домашнє завдання до Day 3. Підключення kagent до Keycloak з тими самими values на обох шляхах.
+Чому він усе ж є на Day 1: коли sync наживо падає, учень усе одно дістає робочий Agent (лаба L1.2). Для щоденного використання він не застосовується ніколи. У лабі він працює на окремому кластері kind, і саме це запускали 2026-12-11; варіант з ADR-0019 (замінити лише kagent, Substrate і його базу, поки ArgoCD тримає решту) не запускали. Production install учень перебудовує як домашнє завдання до Day 3.
 
 > Типова модель chart за замовчуванням — `gpt-4.1-mini`; `kagent install` перевизначає її на `gpt-5-mini`. Знайте, яким шляхом ви йшли.
 
 ## 9. Той самий агент на ADK Go (необов'язково, лаба L1.6)
 
-YAML `Agent` покриває типовий випадок. Код потрібен для власних tools, workflow-графів і власного runtime. `labs/L1.6-adk-go-hello/main.go` будує `llmagent` з `openaimodel.ClientConfig{BaseURL, API}`, спрямованим на gateway, одним `functiontool` і ADK launcher. Він компілюється проти `google.golang.org/adk/v2 v2.9.1` з Go `1.27.5`; ніколи не запускався. На Day 2 той самий код стає `byo` Harness.
+YAML `Agent` покриває типовий випадок. Код потрібен для власних tools, workflow-графів і власного runtime. `labs/L1.6-adk-go-hello/main.go` будує `llmagent` з `openaimodel.ClientConfig{BaseURL, API}`, спрямованим на gateway, одним `functiontool` і ADK launcher. Він використовує `google.golang.org/adk/v2 v2.9.1` з Go `1.27.5` і 2026-12-11 працював проти gateway Platform з virtual key (лаба L1.6). На Day 2 той самий код стає `byo` Harness.
 
 ## Checkpoints (що показати до Day 2)
 
@@ -364,11 +364,11 @@ YAML `Agent` покриває типовий випадок. Код потріб
 3. Hello-агент, що відповідає в CLI, і відповідний trace у Langfuse.
 4. Ваша нотатка з трьох рядків за L1.5: що ви побачили після ходу, затримка resume, одна річ, що переживає, і одна, що ні.
 
-Правила «пропустити вперед» — у [labs/README.uk.md](labs/README.uk.md#шлях-пропустити-вперед).
+Правила «пропустити вперед» — у [labs/README.uk.md](labs/README.uk.md#якщо-лаба-не-вдається).
 
 ## Homework
 
-Завершіть L1.0–L1.5 (L1.6 необов'язкова). Принесіть: маніфест hello `Agent`, закомічений у вашому Platform repo, і вашу відповідь на «що б ви зберігали в DurableDir, а що тримали б у пам'яті?»
+Завершіть L1.0–L1.5 (L1.6 необов'язкова). Принесіть: hello `Agent`, що працює на вашій Platform, і вашу відповідь на «що б ви зберігали в DurableDir, а що тримали б у пам'яті?»
 
 ## Застереження і невирішені конфлікти
 
@@ -378,9 +378,7 @@ YAML `Agent` покриває типовий випадок. Код потріб
 - Чи може chart kagent використовувати зовнішню (CNPG) базу без `kagent install`, чи підтримує CNPG `verify-full` із клієнтськими сертифікатами Pod Certificate і чи працює PreSync Job із in-cluster credentials.
 - Розмір машини Codespace і те, чи вміщається вся Platform, не виміряно. Timing Day 1 не виміряно.
 - **Правило fallback:** Simple install замінює лише kagent, Substrate і його базу, тож Keycloak, Langfuse і runner усе одно приходять з ArgoCD. Перебудова Production install до Day 3 — домашнє завдання. Підключення kagent до Keycloak з тими самими values на обох шляхах.
-- Скрипти лаб на диску (`create-cluster.sh`, `kind-config.yaml`, `install.sh`) досі кодують дизайн 2026-11-15 (вузол `v1.35.0`, без `proxy_arp`, `kagent install`); для Production install вони застаріли.
 - Версія ADK Go: власний код курсу використовує `v2.9.1` (реліз 2026-12-09); kagent v1.0.1 лінкує `v2.6.0`.
-- agentgateway: версія chart `v1.8.1` на `cr.agentgateway.dev`, джерело standalone-бінарника і поле auth в `AgentgatewayBackend` (`secretRef` чи `key`).
 
 ## Джерела
 

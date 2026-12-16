@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Read-only: print the chain Agent -> Harness -> WorkerPool -> SandboxConfig and the Agent's revision status.
 # Usage:  AGENT=assistant NS=kagent ./trace-agent.sh
+# Every command here only reads.
 set -euo pipefail
 AGENT="${AGENT:-assistant}"
 NS="${NS:-kagent}"

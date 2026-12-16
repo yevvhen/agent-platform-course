@@ -1,6 +1,6 @@
 # L3.7 An ADK Workflow on the governed Platform: tool node, denial route, guard, human approval
 
->. Homework. Re-run 2026-12-07 (`observed 2026-12-07, macOS arm64`, Go 1.27.4): `go vet ./...` clean, `go test ./... -count=1 -v` 9 of 9 PASS, `go run .` prints the three scenarios as below. This lab has no live mode by design (no model call; the MCP server is a fake inside the process), so the **Platform was not used**; run note. Ukrainian: [README.uk.md](README.uk.md). Index: [../README.md](../README.md). Lecture: [../../Lecture.md](../../Lecture.md) section 4d.
+>. Homework. Re-run 2026-12-07 (`observed 2026-12-07, macOS arm64`, Go 1.27.4): `go vet ./...` clean, `go test ./... -count=1 -v` 9 of 9 PASS, `go run .` prints the three scenarios as below. This lab has no live mode by design (no model call; the MCP server is a fake inside the process), so the **Platform was not used**; [run note]. Ukrainian: [README.uk.md](README.uk.md). Index: [../README.md](../README.md). Lecture: [../../Lecture.md](../../Lecture.md) section 4d.
 > **What was run (`observed locally`, 2026-12-07, Go 1.27.4 darwin/arm64, ADK Go `v2.9.0`, MCP Go SDK `v1.8.0`, genai `v1.74.0`):** `go vet ./...` clean, `go test ./...` 9 tests pass, with `GOFLAGS=-mod=readonly GOPROXY=off` after one module download. The code runs against a **fake MCP server inside the test process** that copies the L3.3 rules. It proves the ADK side only. **Nothing here ran on a cluster, through agentgateway, with Keycloak, or as a `byo` Actor.**
 
 ## Goal

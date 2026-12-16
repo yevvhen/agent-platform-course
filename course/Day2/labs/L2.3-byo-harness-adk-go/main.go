@@ -1,15 +1,17 @@
 // Day 2 / L2.3 - a custom ADK Go agent packaged as a kagent `byo` Harness.
 //
-// Adapted from demos/day2/adk-go/byo-harness/main.go (alpha14). Changes for kagent v1.0.1:
+// Adapted from an earlier alpha14 version. Changes for kagent v1.0.1:
 //   - config.MaterializeFromEnv was replaced by config.MaterializeFromBootstrap(ctx, dir): the
-//     runtime fetches its immutable bootstrap bundle from the control plane (observed in
+//     runtime fetches its immutable bootstrap bundle from the control plane (from
 //     go/adk/pkg/config/config_materialize.go and go/core/test/byoa2a/main.go at v1.0.1).
 //   - The session store follows ADKAgentConfig.session_db_url (sqlite on the actor's DurableDir)
 //     like go/adk/cmd/main.go does; without it the code falls back to in-memory state.
 //
-//   - Mixing adka2a.NewExecutor with kagent's TaskStore, HITL continuations and snapshot resume is
-//     not proven. kagent's own Go runtime uses a2a.NewKAgentExecutor instead.
-//   - Whether this image's model calls are allowed through the Substrate egress policy.
+// Notes:
+//   - This image mixes adka2a.NewExecutor with kagent's TaskStore. It ran on the Platform on 2026-12-11
+//     (chat, suspend, durable session). HITL continuations were not run. kagent's own Go runtime uses
+//     a2a.NewKAgentExecutor instead.
+//   - Model calls need an EgressPolicy for the gateway and a ModelConfig on the Agent (see harness-and-agent.yaml).
 //   - Build against the SAME kagent version as the controller: mixed versions are not supported
 //     (docs/architecture/configuration-and-compilation.md: "Bootstrap requires matching controller
 //     and runtime images").
@@ -35,10 +37,10 @@ import (
 	"github.com/kagent-dev/kagent/go/pkg/logging"
 )
 
-// modelSettings picks the OpenAI-compatible endpoint. The agent never holds a provider key:
-// agentgateway (Day 1 / Day 3) injects it. Env values come from Harness.spec.env (literals).
+// modelSettings picks the OpenAI-compatible endpoint. The agent never holds a key: kagent's egress
+// adds the gateway's virtual key outside the sandbox. Env values come from Harness.spec.env (literals).
 func modelSettings(cfg *configv1.ADKConfig) (name, baseURL string) {
-	name = cmp.Or(os.Getenv("MODEL_NAME"), "gpt-5-mini")
+	name = cmp.Or(os.Getenv("MODEL_NAME"), "gpt-oss:120b")
 	baseURL = os.Getenv("OPENAI_BASE_URL")
 	if m := cfg.GetAgent().GetModel(); m != nil {
 		name = cmp.Or(m.GetModel(), name)

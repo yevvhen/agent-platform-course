@@ -1,4 +1,3 @@
-// UNTESTED draft 2026-11-15 — kagent v1.0.1 / agentgateway v1.7.0 (GA candidate, pending approval)
 module course/day3/mcp-server
 
 go 1.27.5

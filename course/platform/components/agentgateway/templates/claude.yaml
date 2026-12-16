@@ -1,0 +1,22 @@
+{{- if .Values.claude.enabled }}
+# Anthropic for the Claude Harness: every model name that starts with "claude-" goes to Anthropic, whatever
+# the default provider is. The Claude runtime calls /v1/messages, which the listener serves like the other
+# APIs. The key lives only in the Secret {{ .Values.claude.secretName }} (key "Authorization"), which bootstrap.sh
+# writes from ANTHROPIC_API_KEY. It is never in Git.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: claude
+  namespace: agentgateway-system
+  annotations:
+    platform/provider: anthropic
+spec:
+  {{- include "agw.llmParent" . | nindent 2 }}
+  match:
+    model: "claude-*"
+  provider: Anthropic
+  policies:
+    auth:
+      secretRef:
+        name: {{ .Values.claude.secretName }}
+{{- end }}
